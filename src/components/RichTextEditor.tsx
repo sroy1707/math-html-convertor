@@ -316,8 +316,11 @@ export default function RichTextEditor({
       span.parentNode?.replaceChild(replacement, span);
     });
 
-    // Remove zero-width spaces (&#x200B;) left after equations
-    const cleanHtml = tempDiv.innerHTML.replace(/\u200B/g, "");
+    // Remove zero-width spaces (\u200B) and convert non-breaking spaces (&nbsp; / \u00A0) into normal spaces
+    const cleanHtml = tempDiv.innerHTML
+      .replace(/\u200B/g, "")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/\u00A0/g, " ");
     return cleanHtml;
   };
 
@@ -614,7 +617,8 @@ export default function RichTextEditor({
     };
 
     if (lines.length === 1) {
-      return processLine(lines[0]);
+      const processed = processLine(lines[0]);
+      return processed.startsWith("<") ? processed : `<p>${processed}</p>`;
     }
 
     const htmlLines: string[] = [];

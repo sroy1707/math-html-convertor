@@ -51,6 +51,17 @@ export default function KatexRenderer({
 }: KatexRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Auto-inject KaTeX CSS if not already present in document head
+  useEffect(() => {
+    if (typeof document !== "undefined" && !document.getElementById("equawrite-katex-css")) {
+      const link = document.createElement("link");
+      link.id = "equawrite-katex-css";
+      link.rel = "stylesheet";
+      link.href = "https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css";
+      document.head.appendChild(link);
+    }
+  }, []);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
