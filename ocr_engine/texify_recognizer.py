@@ -155,7 +155,7 @@ class TexifyRecognizer:
     def is_loaded(self) -> bool:
         return self._model is not None
 
-    def recognize(self, image: Union[Image.Image, np.ndarray], max_new_tokens: int = 512) -> str:
+    def recognize(self, image: Union[Image.Image, np.ndarray], max_new_tokens: int = 256) -> str:
         """Transcribes an equation or multi-line formula image to KaTeX-ready LaTeX/Markdown."""
         self._ensure_loaded()
         assert self._model is not None and self._tokenizer is not None
@@ -174,6 +174,8 @@ class TexifyRecognizer:
             output_ids = self._model.generate(
                 pixel_values=pixel_values,
                 max_new_tokens=max_new_tokens,
+                max_time=18.0,
+                repetition_penalty=1.15,
             )
         decoded = self._tokenizer.batch_decode(output_ids, skip_special_tokens=True)[0]
         return normalize_texify_latex(decoded)

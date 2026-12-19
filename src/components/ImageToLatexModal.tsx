@@ -394,11 +394,14 @@ ${latex}
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="image-to-latex-title"
       style={{
         position: "fixed",
         inset: 0,
-        backgroundColor: "rgba(15, 23, 42, 0.85)",
-        backdropFilter: "blur(6px)",
+        backgroundColor: "rgba(24, 24, 27, 0.45)",
+        backdropFilter: "blur(3px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -411,66 +414,91 @@ ${latex}
     >
       <div
         style={{
-          backgroundColor: "#1e293b",
-          color: "#f8fafc",
-          borderRadius: "14px",
-          border: "1px solid #334155",
+          backgroundColor: "#ffffff",
+          color: "#18181b",
+          borderRadius: "12px",
+          border: "1px solid #e4e4e7",
           width: "100%",
-          maxWidth: "1100px",
-          maxHeight: "94vh",
+          maxWidth: "1060px",
+          maxHeight: "92vh",
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.6)",
+          boxShadow: "0 20px 40px -12px rgba(0, 0, 0, 0.16)",
           overflow: "hidden",
         }}
       >
         {/* Header Bar */}
         <div
           style={{
-            padding: "12px 20px",
-            borderBottom: "1px solid #334155",
+            padding: "14px 20px",
+            borderBottom: "1px solid #e4e4e7",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            backgroundColor: "#0f172a",
+            backgroundColor: "#fafafa",
+            gap: "12px",
+            flexWrap: "wrap",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "1.3rem" }}>✨</span>
+            <div
+              style={{
+                width: "32px",
+                height: "32px",
+                borderRadius: "8px",
+                backgroundColor: "#f4f4f5",
+                border: "1px solid #e4e4e7",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#18181b",
+                flexShrink: 0,
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7V4h3" />
+                <path d="M20 7V4h-3" />
+                <path d="M4 17v3h3" />
+                <path d="M20 17v3h-3" />
+                <path d="M9 12h6" />
+                <path d="M12 9v6" />
+              </svg>
+            </div>
             <div>
-              <h2 style={{ fontSize: "1.05rem", fontWeight: 700, margin: 0, color: "#38bdf8" }}>
-                AI Mathematical Expression to LaTeX Converter
+              <h2 id="image-to-latex-title" style={{ fontSize: "0.95rem", fontWeight: 600, margin: 0, color: "#18181b" }}>
+                Image to LaTeX
               </h2>
-              <p style={{ fontSize: "0.72rem", margin: 0, color: "#94a3b8" }}>
-                Convert printed formulas, handwritten math & screenshots into clean LaTeX
+              <p style={{ fontSize: "0.75rem", margin: 0, color: "#71717a" }}>
+                Convert printed formulas, handwritten math &amp; screenshots into LaTeX
               </p>
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             {/* Provider Toggle */}
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                backgroundColor: "#1e293b",
+                backgroundColor: "#f4f4f5",
                 borderRadius: "8px",
-                padding: "2px",
-                border: "1px solid #334155",
-                fontSize: "0.78rem",
+                padding: "3px",
+                border: "1px solid #e4e4e7",
+                fontSize: "0.75rem",
               }}
             >
               <button
                 type="button"
                 onClick={() => handleSwitchProvider("local")}
                 style={{
-                  padding: "5px 12px",
+                  padding: "5px 11px",
                   borderRadius: "6px",
                   border: "none",
                   cursor: "pointer",
-                  fontWeight: provider === "local" ? 700 : 500,
-                  backgroundColor: provider === "local" ? "#0284c7" : "transparent",
-                  color: provider === "local" ? "#ffffff" : "#94a3b8",
+                  fontWeight: provider === "local" ? 600 : 500,
+                  backgroundColor: provider === "local" ? "#ffffff" : "transparent",
+                  color: provider === "local" ? "#18181b" : "#71717a",
+                  boxShadow: provider === "local" ? "0 1px 2px rgba(0, 0, 0, 0.06)" : "none",
                   transition: "all 0.15s ease",
                 }}
               >
@@ -480,33 +508,41 @@ ${latex}
                 type="button"
                 onClick={() => handleSwitchProvider("vlm")}
                 style={{
-                  padding: "5px 12px",
+                  padding: "5px 11px",
                   borderRadius: "6px",
                   border: "none",
                   cursor: "pointer",
-                  fontWeight: provider === "vlm" ? 700 : 500,
-                  backgroundColor: provider === "vlm" ? "#0284c7" : "transparent",
-                  color: provider === "vlm" ? "#ffffff" : "#94a3b8",
+                  fontWeight: provider === "vlm" ? 600 : 500,
+                  backgroundColor: provider === "vlm" ? "#ffffff" : "transparent",
+                  color: provider === "vlm" ? "#18181b" : "#71717a",
+                  boxShadow: provider === "vlm" ? "0 1px 2px rgba(0, 0, 0, 0.06)" : "none",
                   transition: "all 0.15s ease",
                 }}
               >
-                AI Vision Model (Mathpix Quality)
+                AI Vision Model
               </button>
             </div>
 
             <button
+              type="button"
               onClick={onClose}
+              aria-label="Close modal"
               style={{
                 background: "transparent",
-                border: "none",
-                color: "#94a3b8",
-                fontSize: "1.3rem",
+                border: "1px solid transparent",
+                color: "#71717a",
                 cursor: "pointer",
-                padding: "4px 8px",
+                padding: "6px",
                 borderRadius: "6px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              ✕
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
             </button>
           </div>
         </div>
@@ -516,54 +552,60 @@ ${latex}
           <div
             style={{
               padding: "8px 20px",
-              backgroundColor: "#111827",
-              borderBottom: "1px solid #1f2937",
+              backgroundColor: "#f4f4f5",
+              borderBottom: "1px solid #e4e4e7",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              fontSize: "0.78rem",
-              color: "#94a3b8",
+              fontSize: "0.75rem",
+              color: "#52525b",
               flexWrap: "wrap",
               gap: "10px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span style={{ fontWeight: 600, color: "#cbd5e1" }}>AI Model:</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <label htmlFor="vlm-model-select" style={{ fontWeight: 600, color: "#18181b" }}>
+                Model
+              </label>
               <select
+                id="vlm-model-select"
                 value={vlmModel}
                 onChange={(e) => handleModelChange(e.target.value)}
                 style={{
-                  backgroundColor: "#1f2937",
-                  color: "#f8fafc",
-                  border: "1px solid #374151",
-                  borderRadius: "4px",
-                  padding: "3px 8px",
-                  fontSize: "0.78rem",
+                  backgroundColor: "#ffffff",
+                  color: "#18181b",
+                  border: "1px solid #d4d4d8",
+                  borderRadius: "6px",
+                  padding: "4px 8px",
+                  fontSize: "0.75rem",
                   outline: "none",
                 }}
               >
-                <option value="gemini-flash-latest">Google Gemini Flash (Free Tier & Fast)</option>
+                <option value="gemini-flash-latest">Google Gemini Flash (Free Tier &amp; Fast)</option>
                 <option value="gemini-2.5-flash">Google Gemini 2.5 Flash</option>
                 <option value="gpt-4o-mini">OpenAI GPT-4o-mini</option>
                 <option value="gpt-4o">OpenAI GPT-4o (High Accuracy)</option>
               </select>
 
-              <span style={{ margin: "0 4px", color: "#475569" }}>|</span>
+              <span style={{ color: "#d4d4d8" }}>|</span>
 
-              <span>API Key:</span>
+              <label htmlFor="vlm-api-key" style={{ fontWeight: 600, color: "#18181b" }}>
+                API Key
+              </label>
               <input
+                id="vlm-api-key"
                 type={showKeyInput ? "text" : "password"}
-                placeholder="Paste Gemini/OpenAI API key (or set in .env.local)"
+                placeholder="Paste Gemini/OpenAI key (or use .env.local)"
                 value={vlmApiKey}
                 onChange={(e) => handleApiKeyChange(e.target.value)}
                 style={{
-                  backgroundColor: "#1f2937",
-                  border: "1px solid #374151",
-                  borderRadius: "4px",
-                  padding: "3px 8px",
-                  color: "#f8fafc",
-                  fontSize: "0.78rem",
-                  width: "260px",
+                  backgroundColor: "#ffffff",
+                  border: "1px solid #d4d4d8",
+                  borderRadius: "6px",
+                  padding: "4px 8px",
+                  color: "#18181b",
+                  fontSize: "0.75rem",
+                  width: "250px",
                   outline: "none",
                 }}
               />
@@ -573,17 +615,18 @@ ${latex}
                 style={{
                   background: "transparent",
                   border: "none",
-                  color: "#38bdf8",
+                  color: "#2563eb",
                   cursor: "pointer",
                   fontSize: "0.75rem",
+                  fontWeight: 500,
                 }}
               >
                 {showKeyInput ? "Hide" : "Show"}
               </button>
             </div>
 
-            <div style={{ fontSize: "0.72rem", color: "#64748b" }}>
-              Leave blank to auto-fallback to local model if key isn&apos;t set in environment.
+            <div style={{ fontSize: "0.72rem", color: "#71717a" }}>
+              Leave blank to fall back to local model if no key is configured.
             </div>
           </div>
         )}
@@ -591,24 +634,26 @@ ${latex}
         {/* Modal Workspace Body */}
         <div
           style={{
-            padding: "16px 20px",
+            padding: "18px 20px",
             overflowY: "auto",
             display: "flex",
             flexDirection: "column",
             gap: "14px",
             flex: 1,
+            backgroundColor: "#ffffff",
           }}
         >
           {/* Error Message Alert */}
           {errorMessage && (
             <div
+              role="alert"
               style={{
-                backgroundColor: "rgba(239, 68, 68, 0.15)",
-                border: "1px solid #ef4444",
-                color: "#fca5a5",
+                backgroundColor: "#fef2f2",
+                border: "1px solid #fecaca",
+                color: "#dc2626",
                 padding: "10px 14px",
                 borderRadius: "8px",
-                fontSize: "0.85rem",
+                fontSize: "0.82rem",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -616,19 +661,30 @@ ${latex}
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span>⚠️</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
                 <span>{errorMessage}</span>
               </div>
               <button
+                type="button"
+                aria-label="Dismiss error"
                 onClick={() => setErrorMessage(null)}
                 style={{
                   backgroundColor: "transparent",
-                  color: "#fca5a5",
+                  color: "#dc2626",
                   border: "none",
                   cursor: "pointer",
+                  padding: "2px",
+                  display: "flex",
                 }}
               >
-                ✕
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
               </button>
             </div>
           )}
@@ -637,17 +693,25 @@ ${latex}
           {warnings.length > 0 && (
             <div
               style={{
-                backgroundColor: "rgba(245, 158, 11, 0.12)",
-                border: "1px solid rgba(245, 158, 11, 0.3)",
-                color: "#fcd34d",
+                backgroundColor: "#fffbeb",
+                border: "1px solid #fde68a",
+                color: "#b45309",
                 padding: "8px 12px",
-                borderRadius: "6px",
-                fontSize: "0.8rem",
+                borderRadius: "8px",
+                fontSize: "0.78rem",
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
               }}
             >
               {warnings.map((w, idx) => (
                 <div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <span>ℹ️</span> {w}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
+                  <span>{w}</span>
                 </div>
               ))}
             </div>
@@ -655,24 +719,25 @@ ${latex}
 
           {/* Empty Upload State */}
           {!imagePreviewUrl ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
                 style={{
-                  border: isDragOver ? "2px dashed #38bdf8" : "2px dashed #475569",
-                  backgroundColor: isDragOver ? "rgba(56, 189, 248, 0.08)" : "#0f172a",
-                  borderRadius: "12px",
-                  padding: "48px 24px",
+                  border: isDragOver ? "1.5px dashed #2563eb" : "1.5px dashed #d4d4d8",
+                  backgroundColor: isDragOver ? "#eff6ff" : "#fafafa",
+                  borderRadius: "10px",
+                  padding: "44px 24px",
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
-                  transition: "all 0.2s ease",
-                  minHeight: "240px",
+                  transition: "all 0.15s ease",
+                  minHeight: "230px",
+                  textAlign: "center",
                 }}
               >
                 <input
@@ -686,15 +751,34 @@ ${latex}
                     }
                   }}
                 />
-                <div style={{ fontSize: "3rem", marginBottom: "12px" }}>📸</div>
-                <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#f8fafc", marginBottom: "6px" }}>
-                  Drag & drop mathematical expression image here
+                <div
+                  style={{
+                    width: "48px",
+                    height: "48px",
+                    borderRadius: "10px",
+                    backgroundColor: "#ffffff",
+                    border: "1px solid #e4e4e7",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#52525b",
+                    marginBottom: "14px",
+                  }}
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
                 </div>
-                <div style={{ fontSize: "0.85rem", color: "#94a3b8", marginBottom: "12px" }}>
-                  or click to browse from files, or paste screenshot anywhere (Ctrl+V)
+                <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#18181b", marginBottom: "4px" }}>
+                  Drop an equation image here, or click to browse
                 </div>
-                <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                  PNG, JPG, WebP up to 10 MB. Supports handwritten math, printed equations, matrices & systems.
+                <div style={{ fontSize: "0.82rem", color: "#52525b", marginBottom: "10px" }}>
+                  You can also paste a screenshot directly with <kbd style={{ backgroundColor: "#ffffff", border: "1px solid #e4e4e7", borderRadius: "4px", padding: "1px 5px", fontSize: "0.75rem", fontFamily: "inherit" }}>Ctrl+V</kbd>
+                </div>
+                <div style={{ fontSize: "0.74rem", color: "#71717a" }}>
+                  PNG, JPG, WebP up to 10 MB · Printed equations, handwritten math, matrices &amp; systems
                 </div>
               </div>
 
@@ -703,16 +787,17 @@ ${latex}
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "10px",
-                  fontSize: "0.8rem",
-                  color: "#94a3b8",
-                  padding: "8px 12px",
-                  backgroundColor: "#0f172a",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                  fontSize: "0.78rem",
+                  color: "#52525b",
+                  padding: "10px 14px",
+                  backgroundColor: "#fafafa",
                   borderRadius: "8px",
-                  border: "1px solid #334155",
+                  border: "1px solid #e4e4e7",
                 }}
               >
-                <span style={{ fontWeight: 600, color: "#cbd5e1" }}>Quick Test Samples:</span>
+                <span style={{ fontWeight: 600, color: "#18181b", marginRight: "4px" }}>Quick samples:</span>
                 {SAMPLE_PRESETS.map((p, idx) => (
                   <button
                     key={idx}
@@ -733,17 +818,18 @@ ${latex}
                       }
                     }}
                     style={{
-                      backgroundColor: "#1e293b",
-                      color: "#38bdf8",
-                      border: "1px solid #334155",
+                      backgroundColor: "#ffffff",
+                      color: "#18181b",
+                      border: "1px solid #e4e4e7",
                       padding: "4px 10px",
                       borderRadius: "6px",
                       fontSize: "0.75rem",
+                      fontWeight: 500,
                       cursor: "pointer",
                       transition: "all 0.15s ease",
                     }}
                   >
-                    ⚡ {p.name}
+                    {p.name}
                   </button>
                 ))}
               </div>
@@ -764,34 +850,36 @@ ${latex}
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  backgroundColor: "#0f172a",
+                  backgroundColor: "#ffffff",
                   borderRadius: "10px",
-                  border: "1px solid #334155",
+                  border: "1px solid #e4e4e7",
                   overflow: "hidden",
                 }}
               >
                 <div
                   style={{
-                    padding: "8px 14px",
-                    borderBottom: "1px solid #334155",
+                    padding: "9px 14px",
+                    borderBottom: "1px solid #e4e4e7",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    fontSize: "0.8rem",
-                    color: "#94a3b8",
-                    backgroundColor: "#0b1120",
+                    fontSize: "0.78rem",
+                    color: "#52525b",
+                    backgroundColor: "#fafafa",
                   }}
                 >
-                  <span style={{ fontWeight: 600, color: "#cbd5e1" }}>Input Image</span>
-                  <div style={{ display: "flex", gap: "8px" }}>
+                  <span style={{ fontWeight: 600, color: "#18181b" }}>Input Image</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <button
+                      type="button"
                       onClick={() => fileInputRef.current?.click()}
                       style={{
                         background: "transparent",
                         border: "none",
-                        color: "#38bdf8",
+                        color: "#2563eb",
                         cursor: "pointer",
                         fontSize: "0.75rem",
+                        fontWeight: 500,
                       }}
                     >
                       Change Image
@@ -807,8 +895,9 @@ ${latex}
                         }
                       }}
                     />
-                    <span style={{ color: "#475569" }}>•</span>
+                    <span style={{ color: "#d4d4d8" }}>|</span>
                     <button
+                      type="button"
                       onClick={() => {
                         setSelectedFile(null);
                         setImagePreviewUrl(null);
@@ -817,9 +906,10 @@ ${latex}
                       style={{
                         background: "transparent",
                         border: "none",
-                        color: "#f87171",
+                        color: "#dc2626",
                         cursor: "pointer",
                         fontSize: "0.75rem",
+                        fontWeight: 500,
                       }}
                     >
                       Clear
@@ -835,7 +925,7 @@ ${latex}
                     alignItems: "center",
                     justifyContent: "center",
                     padding: "16px",
-                    backgroundColor: "#030712",
+                    backgroundColor: "#f4f4f5",
                     position: "relative",
                     overflow: "hidden",
                     minHeight: "280px",
@@ -846,7 +936,8 @@ ${latex}
                       style={{
                         position: "absolute",
                         inset: 0,
-                        backgroundColor: "rgba(15, 23, 42, 0.8)",
+                        backgroundColor: "rgba(255, 255, 255, 0.85)",
+                        backdropFilter: "blur(2px)",
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
@@ -857,15 +948,15 @@ ${latex}
                     >
                       <div
                         style={{
-                          width: "40px",
-                          height: "40px",
-                          border: "3px solid #38bdf8",
-                          borderTopColor: "transparent",
+                          width: "32px",
+                          height: "32px",
+                          border: "2.5px solid #e4e4e7",
+                          borderTopColor: "#18181b",
                           borderRadius: "50%",
-                          animation: "spin 1s linear infinite",
+                          animation: "spin 0.8s linear infinite",
                         }}
                       />
-                      <span style={{ fontSize: "0.85rem", color: "#38bdf8", fontWeight: 600 }}>
+                      <span style={{ fontSize: "0.82rem", color: "#18181b", fontWeight: 500 }}>
                         {provider === "vlm"
                           ? `Transcribing math with ${vlmModel}...`
                           : "Recognizing math structure locally..."}
@@ -876,12 +967,14 @@ ${latex}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={imagePreviewUrl}
-                    alt="Formula Source"
+                    alt="Formula source"
                     style={{
                       maxWidth: "100%",
                       maxHeight: "360px",
                       objectFit: "contain",
                       borderRadius: "6px",
+                      backgroundColor: "#ffffff",
+                      border: "1px solid #e4e4e7",
                     }}
                   />
                 </div>
@@ -889,38 +982,36 @@ ${latex}
                 {/* Explicit Convert Action Button */}
                 <div
                   style={{
-                    padding: "12px 16px",
-                    borderTop: "1px solid #334155",
-                    backgroundColor: "#0f172a",
+                    padding: "10px 14px",
+                    borderTop: "1px solid #e4e4e7",
+                    backgroundColor: "#fafafa",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
                   }}
                 >
-                  <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
-                    Press <kbd style={{ background: "#1e293b", padding: "2px 5px", borderRadius: "4px" }}>Ctrl+Enter</kbd>
+                  <div style={{ fontSize: "0.74rem", color: "#71717a" }}>
+                    Press <kbd style={{ background: "#ffffff", border: "1px solid #e4e4e7", padding: "1px 5px", borderRadius: "4px", fontSize: "0.72rem" }}>Ctrl+Enter</kbd>
                   </div>
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={() => executeConversion()}
                     style={{
-                      backgroundColor: isLoading ? "#0369a1" : "#0284c7",
+                      backgroundColor: isLoading ? "#52525b" : "#18181b",
                       color: "#ffffff",
                       border: "none",
-                      padding: "8px 18px",
-                      borderRadius: "8px",
-                      fontSize: "0.85rem",
-                      fontWeight: 700,
+                      padding: "7px 16px",
+                      borderRadius: "6px",
+                      fontSize: "0.82rem",
+                      fontWeight: 600,
                       cursor: isLoading ? "not-allowed" : "pointer",
                       display: "flex",
                       alignItems: "center",
-                      gap: "8px",
-                      boxShadow: "0 4px 6px -1px rgba(2, 132, 199, 0.4)",
+                      gap: "6px",
                       transition: "all 0.15s ease",
                     }}
                   >
-                    <span>⚡</span>
                     {isLoading ? "Recognizing..." : "Convert to LaTeX"}
                   </button>
                 </div>
@@ -939,38 +1030,38 @@ ${latex}
                   style={{
                     display: "flex",
                     flexDirection: "column",
-                    backgroundColor: "#0f172a",
+                    backgroundColor: "#ffffff",
                     borderRadius: "10px",
-                    border: "1px solid #334155",
+                    border: "1px solid #e4e4e7",
                     overflow: "hidden",
                     flex: 1,
                   }}
                 >
                   <div
                     style={{
-                      padding: "8px 14px",
-                      borderBottom: "1px solid #334155",
+                      padding: "9px 14px",
+                      borderBottom: "1px solid #e4e4e7",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      fontSize: "0.8rem",
-                      backgroundColor: "#0b1120",
+                      fontSize: "0.78rem",
+                      backgroundColor: "#fafafa",
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span style={{ fontWeight: 600, color: "#cbd5e1" }}>Generated LaTeX</span>
+                      <span style={{ fontWeight: 600, color: "#18181b" }}>Generated LaTeX</span>
                       {activeProviderName && (
-                        <span style={{ fontSize: "0.72rem", color: "#64748b" }}>({activeProviderName})</span>
+                        <span style={{ fontSize: "0.72rem", color: "#71717a" }}>({activeProviderName})</span>
                       )}
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       {confidence !== null && (
                         <span
                           style={{
-                            backgroundColor:
-                              confidence > 0.85 ? "rgba(16, 185, 129, 0.2)" : "rgba(245, 158, 11, 0.2)",
-                            color: confidence > 0.85 ? "#34d399" : "#fbbf24",
+                            backgroundColor: confidence > 0.85 ? "#ecfdf5" : "#fffbeb",
+                            color: confidence > 0.85 ? "#059669" : "#b45309",
+                            border: confidence > 0.85 ? "1px solid #a7f3d0" : "1px solid #fde68a",
                             padding: "2px 8px",
                             borderRadius: "4px",
                             fontSize: "0.72rem",
@@ -989,9 +1080,9 @@ ${latex}
                       display: "flex",
                       alignItems: "center",
                       gap: "4px",
-                      padding: "4px 8px",
-                      borderBottom: "1px solid #1e293b",
-                      backgroundColor: "#070c18",
+                      padding: "6px 10px",
+                      borderBottom: "1px solid #e4e4e7",
+                      backgroundColor: "#fafafa",
                       fontSize: "0.72rem",
                     }}
                   >
@@ -999,12 +1090,13 @@ ${latex}
                       type="button"
                       onClick={() => insertSyntax("$$", "$$")}
                       style={{
-                        background: "#1e293b",
-                        color: "#94a3b8",
-                        border: "none",
-                        padding: "2px 6px",
+                        background: "#ffffff",
+                        color: "#3f3f46",
+                        border: "1px solid #e4e4e7",
+                        padding: "2px 7px",
                         borderRadius: "4px",
                         cursor: "pointer",
+                        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
                     >
                       $$ ... $$
@@ -1013,12 +1105,13 @@ ${latex}
                       type="button"
                       onClick={() => insertSyntax("\\frac{", "}{}")}
                       style={{
-                        background: "#1e293b",
-                        color: "#94a3b8",
-                        border: "none",
-                        padding: "2px 6px",
+                        background: "#ffffff",
+                        color: "#3f3f46",
+                        border: "1px solid #e4e4e7",
+                        padding: "2px 7px",
                         borderRadius: "4px",
                         cursor: "pointer",
+                        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
                     >
                       \frac
@@ -1027,12 +1120,13 @@ ${latex}
                       type="button"
                       onClick={() => insertSyntax("\\sqrt{", "}")}
                       style={{
-                        background: "#1e293b",
-                        color: "#94a3b8",
-                        border: "none",
-                        padding: "2px 6px",
+                        background: "#ffffff",
+                        color: "#3f3f46",
+                        border: "1px solid #e4e4e7",
+                        padding: "2px 7px",
                         borderRadius: "4px",
                         cursor: "pointer",
+                        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
                     >
                       \sqrt
@@ -1041,12 +1135,13 @@ ${latex}
                       type="button"
                       onClick={() => insertSyntax("\\begin{aligned}\n", "\n\\end{aligned}")}
                       style={{
-                        background: "#1e293b",
-                        color: "#94a3b8",
-                        border: "none",
-                        padding: "2px 6px",
+                        background: "#ffffff",
+                        color: "#3f3f46",
+                        border: "1px solid #e4e4e7",
+                        padding: "2px 7px",
                         borderRadius: "4px",
                         cursor: "pointer",
+                        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
                     >
                       aligned
@@ -1055,12 +1150,13 @@ ${latex}
                       type="button"
                       onClick={() => insertSyntax("\\begin{pmatrix}\n", "\n\\end{pmatrix}")}
                       style={{
-                        background: "#1e293b",
-                        color: "#94a3b8",
-                        border: "none",
-                        padding: "2px 6px",
+                        background: "#ffffff",
+                        color: "#3f3f46",
+                        border: "1px solid #e4e4e7",
+                        padding: "2px 7px",
                         borderRadius: "4px",
                         cursor: "pointer",
+                        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
                     >
                       matrix
@@ -1071,19 +1167,19 @@ ${latex}
                     ref={textareaRef}
                     value={latex}
                     onChange={(e) => setLatex(e.target.value)}
-                    placeholder="LaTeX code will appear here after conversion. You can freely edit and correct syntax..."
+                    placeholder="LaTeX code will appear here after conversion. You can edit it directly..."
                     style={{
                       flex: 1,
                       minHeight: "120px",
-                      backgroundColor: "transparent",
-                      color: "#f8fafc",
+                      backgroundColor: "#ffffff",
+                      color: "#18181b",
                       border: "none",
                       padding: "12px",
-                      fontSize: "0.88rem",
+                      fontSize: "0.85rem",
                       fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       resize: "none",
                       outline: "none",
-                      lineHeight: "1.5",
+                      lineHeight: "1.55",
                     }}
                   />
                 </div>
@@ -1093,9 +1189,9 @@ ${latex}
                   style={{
                     display: "flex",
                     flexDirection: "column",
-                    backgroundColor: "#0f172a",
+                    backgroundColor: "#ffffff",
                     borderRadius: "10px",
-                    border: "1px solid #334155",
+                    border: "1px solid #e4e4e7",
                     overflow: "hidden",
                     minHeight: "140px",
                     flex: 1,
@@ -1103,26 +1199,27 @@ ${latex}
                 >
                   <div
                     style={{
-                      padding: "8px 14px",
-                      borderBottom: "1px solid #334155",
-                      fontSize: "0.8rem",
+                      padding: "9px 14px",
+                      borderBottom: "1px solid #e4e4e7",
+                      fontSize: "0.78rem",
                       fontWeight: 600,
-                      color: "#cbd5e1",
-                      backgroundColor: "#0b1120",
+                      color: "#18181b",
+                      backgroundColor: "#fafafa",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
                     }}
                   >
-                    <span>Live Mathematical Rendering Preview</span>
+                    <span>Live Preview</span>
                     {latex.trim() && (
                       <span
                         style={{
                           fontSize: "0.72rem",
-                          color: katexSyntaxError ? "#f87171" : "#34d399",
+                          fontWeight: 500,
+                          color: katexSyntaxError ? "#dc2626" : "#059669",
                         }}
                       >
-                        {katexSyntaxError ? "⚠️ Syntax Warning" : "✓ Valid KaTeX"}
+                        {katexSyntaxError ? "Syntax Warning" : "Valid KaTeX"}
                       </span>
                     )}
                   </div>
@@ -1134,17 +1231,17 @@ ${latex}
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      backgroundColor: "#090d16",
+                      backgroundColor: "#ffffff",
                       minHeight: "100px",
                     }}
                   >
                     {renderedKatexHtml ? (
                       <div
-                        style={{ color: "#ffffff", fontSize: "1.15rem", textAlign: "center" }}
+                        style={{ color: "#18181b", fontSize: "1.1rem", textAlign: "center" }}
                         dangerouslySetInnerHTML={{ __html: renderedKatexHtml }}
                       />
                     ) : (
-                      <span style={{ color: "#64748b", fontSize: "0.85rem", fontStyle: "italic" }}>
+                      <span style={{ color: "#71717a", fontSize: "0.82rem" }}>
                         Click &quot;Convert to LaTeX&quot; or type expressions above to see live rendered preview.
                       </span>
                     )}
@@ -1162,25 +1259,25 @@ ${latex}
                   }}
                 >
                   {/* Copy Buttons */}
-                  <div style={{ display: "flex", gap: "6px" }}>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                     <button
                       type="button"
                       disabled={!latex.trim()}
                       onClick={() => handleCopy(latex, "raw")}
                       style={{
-                        backgroundColor: copiedKey === "raw" ? "#10b981" : "#334155",
-                        color: "#ffffff",
-                        border: "none",
-                        padding: "6px 12px",
+                        backgroundColor: copiedKey === "raw" ? "#059669" : "#f4f4f5",
+                        color: copiedKey === "raw" ? "#ffffff" : "#18181b",
+                        border: copiedKey === "raw" ? "1px solid #059669" : "1px solid #e4e4e7",
+                        padding: "6px 11px",
                         borderRadius: "6px",
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
+                        fontSize: "0.75rem",
+                        fontWeight: 500,
                         cursor: latex.trim() ? "pointer" : "not-allowed",
                         opacity: latex.trim() ? 1 : 0.5,
                         transition: "all 0.15s ease",
                       }}
                     >
-                      {copiedKey === "raw" ? "✓ Copied!" : "Copy LaTeX"}
+                      {copiedKey === "raw" ? "Copied" : "Copy LaTeX"}
                     </button>
                     <button
                       type="button"
@@ -1190,19 +1287,19 @@ ${latex}
                         handleCopy(wrapped, "display");
                       }}
                       style={{
-                        backgroundColor: copiedKey === "display" ? "#10b981" : "#334155",
-                        color: "#ffffff",
-                        border: "none",
-                        padding: "6px 12px",
+                        backgroundColor: copiedKey === "display" ? "#059669" : "#f4f4f5",
+                        color: copiedKey === "display" ? "#ffffff" : "#18181b",
+                        border: copiedKey === "display" ? "1px solid #059669" : "1px solid #e4e4e7",
+                        padding: "6px 11px",
                         borderRadius: "6px",
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
+                        fontSize: "0.75rem",
+                        fontWeight: 500,
                         cursor: latex.trim() ? "pointer" : "not-allowed",
                         opacity: latex.trim() ? 1 : 0.5,
                         transition: "all 0.15s ease",
                       }}
                     >
-                      {copiedKey === "display" ? "✓ Copied!" : "Copy $$LaTeX$$"}
+                      {copiedKey === "display" ? "Copied" : "Copy $$LaTeX$$"}
                     </button>
                     <button
                       type="button"
@@ -1212,19 +1309,19 @@ ${latex}
                         handleCopy(mml, "mathml");
                       }}
                       style={{
-                        backgroundColor: copiedKey === "mathml" ? "#10b981" : "#334155",
-                        color: "#ffffff",
-                        border: "none",
-                        padding: "6px 12px",
+                        backgroundColor: copiedKey === "mathml" ? "#059669" : "#f4f4f5",
+                        color: copiedKey === "mathml" ? "#ffffff" : "#18181b",
+                        border: copiedKey === "mathml" ? "1px solid #059669" : "1px solid #e4e4e7",
+                        padding: "6px 11px",
                         borderRadius: "6px",
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
+                        fontSize: "0.75rem",
+                        fontWeight: 500,
                         cursor: latex.trim() ? "pointer" : "not-allowed",
                         opacity: latex.trim() ? 1 : 0.5,
                         transition: "all 0.15s ease",
                       }}
                     >
-                      {copiedKey === "mathml" ? "✓ Copied!" : "Copy MathML"}
+                      {copiedKey === "mathml" ? "Copied" : "Copy MathML"}
                     </button>
                   </div>
 
@@ -1235,21 +1332,24 @@ ${latex}
                       disabled={!latex.trim()}
                       onClick={() => setShowExportMenu(!showExportMenu)}
                       style={{
-                        backgroundColor: "#1e293b",
-                        color: "#38bdf8",
-                        border: "1px solid #334155",
-                        padding: "6px 12px",
+                        backgroundColor: "#ffffff",
+                        color: "#18181b",
+                        border: "1px solid #e4e4e7",
+                        padding: "6px 11px",
                         borderRadius: "6px",
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
+                        fontSize: "0.75rem",
+                        fontWeight: 500,
                         cursor: latex.trim() ? "pointer" : "not-allowed",
                         opacity: latex.trim() ? 1 : 0.5,
                         display: "flex",
                         alignItems: "center",
-                        gap: "6px",
+                        gap: "5px",
                       }}
                     >
-                      <span>📥</span> Export ▼
+                      <span>Export</span>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
                     </button>
 
                     {showExportMenu && (
@@ -1259,13 +1359,13 @@ ${latex}
                           bottom: "100%",
                           right: 0,
                           marginBottom: "6px",
-                          backgroundColor: "#1e293b",
-                          border: "1px solid #334155",
+                          backgroundColor: "#ffffff",
+                          border: "1px solid #e4e4e7",
                           borderRadius: "8px",
-                          boxShadow: "0 10px 25px rgba(0,0,0,0.5)",
+                          boxShadow: "0 10px 25px rgba(0, 0, 0, 0.1)",
                           display: "flex",
                           flexDirection: "column",
-                          minWidth: "160px",
+                          minWidth: "155px",
                           zIndex: 50,
                           overflow: "hidden",
                         }}
@@ -1278,17 +1378,17 @@ ${latex}
                             textAlign: "left",
                             background: "transparent",
                             border: "none",
-                            color: "#f8fafc",
-                            fontSize: "0.8rem",
+                            color: "#18181b",
+                            fontSize: "0.78rem",
                             cursor: "pointer",
                             display: "flex",
                             alignItems: "center",
                             gap: "8px",
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#334155")}
+                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f4f4f5")}
                           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                         >
-                          <span>📄</span> Download .tex File
+                          Download .tex
                         </button>
                         <button
                           type="button"
@@ -1298,17 +1398,17 @@ ${latex}
                             textAlign: "left",
                             background: "transparent",
                             border: "none",
-                            color: "#f8fafc",
-                            fontSize: "0.8rem",
+                            color: "#18181b",
+                            fontSize: "0.78rem",
                             cursor: "pointer",
                             display: "flex",
                             alignItems: "center",
                             gap: "8px",
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#334155")}
+                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f4f4f5")}
                           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                         >
-                          <span>🌐</span> Download HTML
+                          Download .html
                         </button>
                       </div>
                     )}
@@ -1319,13 +1419,13 @@ ${latex}
                         disabled={!latex.trim()}
                         onClick={handleInsert}
                         style={{
-                          backgroundColor: "#0284c7",
+                          backgroundColor: "#2563eb",
                           color: "#ffffff",
                           border: "none",
                           padding: "6px 14px",
                           borderRadius: "6px",
-                          fontSize: "0.82rem",
-                          fontWeight: 700,
+                          fontSize: "0.78rem",
+                          fontWeight: 600,
                           cursor: latex.trim() ? "pointer" : "not-allowed",
                           opacity: latex.trim() ? 1 : 0.5,
                         }}

@@ -6,7 +6,10 @@ import { latexToMathML } from "./MathParser";
 import { clipboardMathToLatexText, convertMathMLToLatex } from "./PasteMath";
 import { autoDetectMathInText, containsProseWords } from "./MathDetector";
 import LinkModal from "./LinkModal";
+import Modal from "./Modal";
+import ImageInsertModal from "./ImageInsertModal";
 import ScientificOcrModal from "./ScientificOcrModal";
+import ImageToLatexModal from "./ImageToLatexModal";
 import { findClosingLatexDelimiter, cleanLatex } from "@/lib/latexSanitizer";
 import { scanAndConvertImageNode } from "@/app/editor-dom";
 
@@ -23,7 +26,7 @@ const EDITOR_STYLES = `
 /* Native MathML Styles */
 math {
   font-family: Cambria Math, Latin Modern Math, STIX Two Math, Times New Roman, serif;
-  font-size: 1.15em;
+  font-size: 1.12em;
   line-height: normal;
   vertical-align: middle;
 }
@@ -36,19 +39,27 @@ math {
 /* Display (block) equation paragraph - left-aligned on its own line */
 .math-eq-display {
   text-align: left !important;
-  margin: 0.5em 0 !important;
+  margin: 0.55em 0 !important;
 }
 
 .math-eq-display .math-eq-container {
-  font-size: 1.15em;
+  font-size: 1.12em;
 }
 
 /* Math Equation Editable Element */
 .math-eq-container {
   position: relative;
-  display: inline;
+  display: inline-block;
+  padding: 1px 3px;
+  border-radius: 4px;
   cursor: pointer;
   user-select: none;
+  border: 1px solid transparent;
+}
+
+.math-eq-container:hover {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
 }
 
 .math-eq-container math {
@@ -57,78 +68,82 @@ math {
 
 /* Equation LaTeX Tooltip */
 .math-eq-container::after {
-  content: "Formula: " attr(data-latex);
+  content: attr(data-latex);
   position: absolute;
-  bottom: 130%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 10px;
+  bottom: calc(100% + 6px);
+  left: 0;
+  padding: 4px 8px;
   border-radius: 6px;
-  font-size: 0.725rem;
-  font-family: Consolas, monospace;
+  font-size: 0.72rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   white-space: nowrap;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease-in-out, transform 0.15s ease-in-out;
-  background-color: #0f172a;
-  color: #ffffff;
+  transition: opacity 0.14s ease;
+  background-color: #18181b;
+  color: #fafafa;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   z-index: 9999;
 }
 
 .math-eq-container:hover::after {
   opacity: 1;
-  transform: translateX(-50%) translateY(-2px);
 }
 
 /* Math Placeholder style */
 .math-placeholder {
-  color: #94a3b8;
+  color: #a1a1aa;
   font-weight: normal;
   font-family: inherit;
-  opacity: 0.6;
+  opacity: 0.7;
   padding: 0 2px;
   display: inline-block;
 }
 
 /* Rich Text Formatting Defaults Inside ContentEditable */
 [contenteditable="true"] h1 {
-  font-size: 2rem;
+  font-size: 1.875rem;
   font-weight: 700;
-  margin-top: 1.2em;
+  letter-spacing: -0.025em;
+  margin-top: 1em;
   margin-bottom: 0.4em;
-  color: #0f172a;
+  color: #09090b;
   line-height: 1.25;
 }
 
 [contenteditable="true"] h2 {
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   font-weight: 600;
-  margin-top: 1.2em;
+  letter-spacing: -0.015em;
+  margin-top: 1em;
   margin-bottom: 0.4em;
-  color: #1e293b;
+  color: #18181b;
   line-height: 1.3;
 }
 
 [contenteditable="true"] h3 {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 600;
-  margin-top: 1.2em;
-  margin-bottom: 0.4em;
-  color: #334155;
+  margin-top: 1em;
+  margin-bottom: 0.35em;
+  color: #27272a;
   line-height: 1.35;
 }
 
 [contenteditable="true"] p {
-  margin-bottom: 1em;
-  font-size: 1rem;
-  color: #334155;
+  margin-bottom: 0.85em;
+  font-size: 0.98rem;
+  color: #27272a;
 }
 
 [contenteditable="true"] ul {
   list-style-type: disc !important;
   list-style-position: outside !important;
   padding-left: 24px !important;
-  margin-bottom: 1em;
+  margin-bottom: 0.9em;
 }
 
 [contenteditable="true"] ul ul {
@@ -149,7 +164,7 @@ math {
   list-style-type: decimal !important;
   list-style-position: outside !important;
   padding-left: 24px !important;
-  margin-bottom: 1em;
+  margin-bottom: 0.9em;
 }
 
 [contenteditable="true"] ol ol {
@@ -171,31 +186,31 @@ math {
 }
 
 [contenteditable="true"] blockquote {
-  border-left: 4px solid #3b82f6;
+  border-left: 3px solid #d4d4d8;
   padding-left: 16px;
-  margin: 1.5em 0;
-  color: #475569;
+  margin: 1.2em 0;
+  color: #52525b;
   font-style: italic;
 }
 
 [contenteditable="true"] pre {
-  background-color: #f1f5f9;
-  padding: 14px 18px;
+  background-color: #fafafa;
+  padding: 14px 16px;
   border-radius: 8px;
-  font-family: Consolas, Monaco, "Andale Mono", "Ubuntu Mono", monospace;
-  font-size: 0.9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875rem;
   overflow-x: auto;
-  margin: 1.5em 0;
-  border: 1px solid #e2e8f0;
+  margin: 1.2em 0;
+  border: 1px solid #e4e4e7;
 }
 
 [contenteditable="true"] code {
-  background-color: #f1f5f9;
+  background-color: #f4f4f5;
   padding: 2px 5px;
   border-radius: 4px;
-  font-family: Consolas, Monaco, monospace;
-  font-size: 0.9em;
-  color: #ef4444;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875em;
+  color: #be123c;
 }
 
 [contenteditable="true"] sup,
@@ -259,9 +274,14 @@ export default function RichTextEditor({
   const [linkText, setLinkText] = useState("ABC");
   const [linkUrl, setLinkUrl] = useState("https://abc.com");
 
-  // Scientific Document OCR modal state
+  // Image insert & convert modal states
+  const [isImageInsertModalOpen, setIsImageInsertModalOpen] = useState(false);
+  const [pendingScanImageEl, setPendingScanImageEl] = useState<HTMLImageElement | null>(null);
+
+  // Scientific Document OCR & Image-to-LaTeX modal states
   const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
   const [ocrInitialFile, setOcrInitialFile] = useState<File | null>(null);
+  const [isImageToLatexOpen, setIsImageToLatexOpen] = useState(false);
 
   // Editor configuration states
   const [activeFormats, setActiveFormats] = useState<string[]>([]);
@@ -570,13 +590,14 @@ export default function RichTextEditor({
 
   const insertImage = () => {
     saveSelection();
-    const url = prompt("Enter Image URL (or paste image data URL):");
-    if (url) {
-      restoreSelection();
-      const imageHtml = `<p><img src="${escapeHtml(url)}" alt="" style="max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0;" /></p>`;
-      insertHtmlAtCursor(imageHtml);
-      updateStatsAndHTML();
-    }
+    setIsImageInsertModalOpen(true);
+  };
+
+  const handleInsertImageUrl = (url: string) => {
+    restoreSelection();
+    const imageHtml = `<p><img src="${escapeHtml(url)}" alt="" style="max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0;" /></p>`;
+    insertHtmlAtCursor(imageHtml);
+    updateStatsAndHTML();
   };
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -1271,20 +1292,9 @@ export default function RichTextEditor({
       return;
     }
 
-    // If an <img> is clicked, offer prompt to scan & convert to proper LaTeX
+    // If an <img> is clicked, open confirmation modal to scan & convert to LaTeX
     if (target.nodeName === "IMG") {
-      const img = target as HTMLImageElement;
-      if (
-        confirm(
-          "Would you like to scan this image and convert it into proper LaTeX?",
-        )
-      ) {
-        scanAndConvertImageNode(img).then((converted) => {
-          if (converted) {
-            updateStatsAndHTML();
-          }
-        });
-      }
+      setPendingScanImageEl(target as HTMLImageElement);
     }
   };
 
@@ -1355,21 +1365,17 @@ export default function RichTextEditor({
   };
 
   const handleShowLatex = () => {
-    setShowLatexView((prev) => {
-      const nextState = !prev;
-      if (!nextState) {
-        // Switching back from LaTeX view to Visual view
-        syncLatexToVisualEditor(cleanLatexHtml);
-      } else {
-        // Switching to LaTeX view
-        if (editorRef.current) {
-          const content = editorRef.current.innerHTML;
-          const cleanLatex = getCleanLatexHtml(content);
-          setCleanLatexHtml(cleanLatex);
-        }
-      }
-      return nextState;
-    });
+    const nextState = !showLatexView;
+    if (!nextState) {
+      // Switching back from LaTeX view to Visual view
+      syncLatexToVisualEditor(cleanLatexHtml);
+    } else if (editorRef.current) {
+      // Switching to LaTeX view
+      const content = editorRef.current.innerHTML;
+      const cleanLatex = getCleanLatexHtml(content);
+      setCleanLatexHtml(cleanLatex);
+    }
+    setShowLatexView(nextState);
   };
 
   const toggleFullscreen = () => {
@@ -1437,89 +1443,90 @@ export default function RichTextEditor({
             insertImage={insertImage}
             handleOpenMathModal={handleOpenMathModal}
             handleOpenOcrModal={() => setIsOcrModalOpen(true)}
+            handleOpenImageToLatexModal={() => setIsImageToLatexOpen(true)}
             showLatexView={showLatexView}
             handleShowLatex={handleShowLatex}
             isFullscreen={isFullscreen}
             toggleFullscreen={toggleFullscreen}
           />
 
-          {/* EDITOR AREA (SHEET LAYOUT) */}
-          <div
-            className="editor-content-area"
-            style={{
-              display: "block",
-              flex: 1,
-              backgroundColor: "#fff",
-              overflowY: "auto",
-              overflowX: "hidden",
-              minHeight: 0,
-            }}
-          >
-            {/* LaTeX View */}
-            <div
-              key="latex-editor-view"
-              style={{
-                backgroundColor: "#ffffff",
-                height: "100%",
-                display: showLatexView ? "block" : "none",
-              }}
-            >
-              <textarea
-                value={cleanLatexHtml}
-                onChange={handleLatexTextareaChange}
-                placeholder="Type or paste text and formulas directly (e.g. {{x^2 + y^2 = z^2}} or \frac{a}{b} = 2)..."
+          {/* EDITOR AREA (100% WIDTH/HEIGHT SCROLLABLE) */}
+          <div className="editor-well">
+            <div className="editor-sheet">
+              {/* LaTeX Code View */}
+              <div
+                key="latex-editor-view"
                 style={{
-                  margin: 0,
+                  backgroundColor: "#ffffff",
+                  flex: 1,
                   width: "100%",
                   height: "100%",
-                  minHeight: "400px",
-                  outline: "none",
+                  display: showLatexView ? "flex" : "none",
+                  flexDirection: "column",
+                }}
+              >
+                <textarea
+                  value={cleanLatexHtml}
+                  onChange={handleLatexTextareaChange}
+                  aria-label="LaTeX source editor"
+                  placeholder="Type or paste text and formulas directly (e.g. {{x^2 + y^2 = z^2}} or \frac{a}{b} = 2)..."
+                  style={{
+                    margin: 0,
+                    width: "100%",
+                    height: "100%",
+                    flex: 1,
+                    outline: "none",
+                    border: "none",
+                    resize: "none",
+                    overflowY: "auto",
+                    color: "#18181b",
+                    fontSize: "0.9rem",
+                    fontFamily: "var(--font-mono)",
+                    whiteSpace: "pre-wrap",
+                    wordBreak: "break-word",
+                    lineHeight: "1.7",
+                    padding: "24px 32px",
+                    boxSizing: "border-box",
+                    background: "#ffffff",
+                  }}
+                />
+              </div>
+
+              {/* Visual Editor View */}
+              <div
+                key="visual-editor-view"
+                ref={editorRef}
+                suppressContentEditableWarning={true}
+                contentEditable
+                aria-label="Document editor content"
+                onInput={updateStatsAndHTML}
+                onSelect={checkSelectionFormats}
+                onKeyUp={checkSelectionFormats}
+                onMouseUp={checkSelectionFormats}
+                onClick={handleEditorClick}
+                onCopy={handleCopy}
+                onDoubleClick={handleEditorDoubleClick}
+                onKeyDown={handleEditorKeyDown}
+                onPaste={handlePaste}
+                onDragOver={handleEditorDragOver}
+                onDrop={handleEditorDrop}
+                style={{
+                  width: "100%",
+                  flex: 1,
+                  minHeight: "100%",
                   border: "none",
-                  resize: "none",
-                  color: "#0f172a",
-                  fontSize: "0.95rem",
-                  fontFamily: "Consolas, Monaco, 'Courier New', monospace",
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-word",
-                  lineHeight: "1.6",
-                  padding: "1.5em",
-                  boxSizing: "border-box",
-                  background: "#fff",
+                  borderRadius: 0,
+                  boxShadow: "none",
+                  padding: "24px 32px",
+                  outline: "none",
+                  fontSize: "0.98rem",
+                  color: "#18181b",
+                  lineHeight: "1.7",
+                  cursor: "text",
+                  display: showLatexView ? "none" : "block",
                 }}
               />
             </div>
-
-            {/* Visual Editor View */}
-            <div
-              key="visual-editor-view"
-              ref={editorRef}
-              suppressContentEditableWarning={true}
-              contentEditable
-              onInput={updateStatsAndHTML}
-              onSelect={checkSelectionFormats}
-              onKeyUp={checkSelectionFormats}
-              onMouseUp={checkSelectionFormats}
-              onClick={handleEditorClick}
-              onCopy={handleCopy}
-              onDoubleClick={handleEditorDoubleClick}
-              onKeyDown={handleEditorKeyDown}
-              onPaste={handlePaste}
-              onDragOver={handleEditorDragOver}
-              onDrop={handleEditorDrop}
-              style={{
-                minHeight: "100%",
-                border: "none",
-                borderRadius: 0,
-                boxShadow: "none",
-                padding: "1.5em",
-                outline: "none",
-                fontSize: "1rem",
-                color: "#1e293b",
-                lineHeight: "1.65",
-                cursor: "text",
-                display: showLatexView ? "none" : "block",
-              }}
-            />
           </div>
         </div>
       </div>
@@ -1546,6 +1553,69 @@ export default function RichTextEditor({
         onSave={handleSaveLink}
       />
 
+      {/* Custom Image Insert Modal */}
+      <ImageInsertModal
+        isOpen={isImageInsertModalOpen}
+        onClose={() => setIsImageInsertModalOpen(false)}
+        onInsertUrl={handleInsertImageUrl}
+      />
+
+      {/* Convert Inline Image to LaTeX Modal */}
+      <Modal
+        isOpen={pendingScanImageEl !== null}
+        onClose={() => setPendingScanImageEl(null)}
+        title="Convert Image to LaTeX"
+        maxWidth="400px"
+      >
+        <div style={{ padding: "20px 24px" }}>
+          <p style={{ margin: "0 0 18px", fontSize: "0.9rem", color: "#52525b", lineHeight: 1.5 }}>
+            Scan this image and convert any mathematical expressions into editable LaTeX?
+          </p>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+            <button
+              type="button"
+              onClick={() => setPendingScanImageEl(null)}
+              style={{
+                padding: "8px 14px",
+                fontSize: "0.85rem",
+                fontWeight: 500,
+                color: "#52525b",
+                backgroundColor: "#f4f4f5",
+                border: "1px solid #e4e4e7",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const img = pendingScanImageEl;
+                setPendingScanImageEl(null);
+                if (img) {
+                  scanAndConvertImageNode(img).then((converted) => {
+                    if (converted) updateStatsAndHTML();
+                  });
+                }
+              }}
+              style={{
+                padding: "8px 16px",
+                fontSize: "0.85rem",
+                fontWeight: 500,
+                color: "#ffffff",
+                backgroundColor: "#18181b",
+                border: "none",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+            >
+              Convert to LaTeX
+            </button>
+          </div>
+        </div>
+      </Modal>
+
       {/* Scientific Document OCR Modal */}
       <ScientificOcrModal
         isOpen={isOcrModalOpen}
@@ -1557,6 +1627,52 @@ export default function RichTextEditor({
         onInsertIntoEditor={(htmlToInsert) => {
           if (!editorRef.current) return;
           editorRef.current.focus();
+          const parsed = parsePastedLatexText(htmlToInsert);
+          insertHtmlAtCursor(parsed);
+          updateStatsAndHTML();
+        }}
+      />
+
+      {/* Image to LaTeX Modal */}
+      <ImageToLatexModal
+        isOpen={isImageToLatexOpen}
+        onClose={() => setIsImageToLatexOpen(false)}
+        onInsertIntoEditor={(ltx) => {
+          if (!editorRef.current) return;
+          const trimmed = ltx.trim();
+          if (!trimmed) return;
+          editorRef.current.focus();
+          let normalized = trimmed;
+          let htmlToInsert = "";
+          if (
+            (normalized.startsWith("$$") &&
+              normalized.endsWith("$$") &&
+              normalized.length >= 4 &&
+              normalized.indexOf("$$", 2) === normalized.length - 2) ||
+            (normalized.startsWith("\\[") &&
+              normalized.endsWith("\\]") &&
+              normalized.length >= 4 &&
+              normalized.indexOf("\\]", 2) === normalized.length - 2) ||
+            (normalized.startsWith("{{") &&
+              normalized.endsWith("}}") &&
+              normalized.length >= 4 &&
+              normalized.indexOf("}}", 2) === normalized.length - 2)
+          ) {
+            normalized = normalized.slice(2, -2).trim();
+            htmlToInsert = `<p class="math-eq-display">{{ ${normalized} }}</p>`;
+          } else if (
+            normalized.startsWith("$") &&
+            normalized.endsWith("$") &&
+            normalized.length >= 2 &&
+            normalized.indexOf("$", 1) === normalized.length - 1
+          ) {
+            normalized = normalized.slice(1, -1).trim();
+            htmlToInsert = `<p class="math-eq-display">{{ ${normalized} }}</p>`;
+          } else if (/\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\\]|\{\{[\s\S]+?\}\}/.test(normalized)) {
+            htmlToInsert = `<p>${normalized}</p>`;
+          } else {
+            htmlToInsert = `<p class="math-eq-display">{{ ${normalized} }}</p>`;
+          }
           const parsed = parsePastedLatexText(htmlToInsert);
           insertHtmlAtCursor(parsed);
           updateStatsAndHTML();
