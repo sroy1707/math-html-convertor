@@ -239,6 +239,10 @@ export function cleanLatex(raw: string): string {
   // 3. Remove web artifacts
   s = s.replace(/\[object Object\]/g, "").replace(/\bobject Object\b/g, "");
 
+  // 3b. Normalize LaTeX macros unsupported in KaTeX (\mbox/\hbox -> \text, \bm -> \boldsymbol)
+  s = s.replace(/\\(?:mbox|hbox)(?=\s*\{)/g, "\\text");
+  s = s.replace(/\\bm(?=\s*\{)/g, "\\boldsymbol");
+
   // 4. Normalize common pix2tex equals-sign / underline artifacts
   s = s.replace(/\\underline\{\{\s*[-=x]\s*\}\}/g, " = ");
   s = s.replace(/\{\\underline\{\{\s*[-=x]\s*\}\}\}/g, " = ");

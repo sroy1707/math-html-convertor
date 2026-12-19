@@ -346,8 +346,22 @@ class ScientificOCRPipeline:
             return None
         if any(rtype in (RegionType.CHEM_STRUCTURE, RegionType.CHEM_FORMULA, RegionType.TABLE) for _, rtype, _ in detected_regions):
             return None
-        if not any(rtype == RegionType.MATH for _, rtype, _ in detected_regions):
-            return None
+
+        has_math_region = any(rtype == RegionType.MATH for _, rtype, _ in detected_regions)
+        if not has_math_region:
+            # Also use Texify for mixed prose+math images (e.g. MCQ math questions) that layout
+            # classified as TEXT, while keeping pure-text images fast via Tesseract.
+            try:
+                import pytesseract
+                raw_txt = pytesseract.image_to_string(to_pil_image(cv_img), config="--psm 6")
+                has_math_hints = bool(
+                    re.search(r"(?:sin|cos|tan|cot|sec|csc|cosec|log|ln|lim|sqrt|frac|theta|alpha|beta|gamma|pi)", raw_txt, re.I)
+                    or any(ch in raw_txt for ch in ("=", "^", "_", "√", "∫", "∑", "≤", "≥", "≠", "±", "∈", "θ", "π", "α", "β"))
+                )
+                if not has_math_hints:
+                    return None
+            except Exception:
+                return None
 
         try:
             from .texify_recognizer import TexifyRecognizer
@@ -363,15 +377,21 @@ class ScientificOCRPipeline:
             results: List[RecognizedRegion] = []
 
             for line in lines:
+                # Strip Markdown heading prefixes (#, ##, ###) emitted by Texify on large text
+                line = re.sub(r"^#{1,6}\s+", "", line).strip()
+                if not line:
+                    continue
+
                 # Replace leading markdown bullet "* " with a clean bullet dot for visual display
                 is_bullet = bool(re.match(r"^[-*•]\s+", line))
                 clean_line = re.sub(r"^[-*•]\s+", "• ", line) if is_bullet else line
 
-                # Single display equation line: $$...$$ or \[...\]
+                # Single display/inline-only equation line: $$...$$, \[...\], or standalone $...$
                 m_dd = re.match(r"^\$\$([\s\S]+?)\$\$$", line)
                 m_br = re.match(r"^\\\[([\s\S]+?)\\\]$", line)
-                if m_dd or m_br:
-                    inner = (m_dd or m_br).group(1).strip()
+                m_sd = re.match(r"^\$([^$]+)\$$", line)
+                if m_dd or m_br or m_sd:
+                    inner = (m_dd or m_br or m_sd).group(1).strip()
                     results.append(
                         RecognizedRegion(
                             bbox=full_box,
@@ -397,17 +417,45 @@ class ScientificOCRPipeline:
                         )
                     )
                 else:
-                    results.append(
-                        RecognizedRegion(
-                            bbox=full_box,
-                            type=RegionType.MATH,
-                            confidence=0.93,
-                            content=f"$${clean_line}$$",
-                            latex=clean_line,
-                            status="success",
-                            metadata={"engine": "texify"},
-                        )
+                    # Do NOT turn plain prose lines into math equations
+                    math_words = {
+                        "sin", "cos", "tan", "cot", "sec", "csc", "cosec", "arcsin", "arccos", "arctan",
+                        "sinh", "cosh", "tanh", "log", "ln", "lim", "max", "min", "sup", "inf",
+                        "det", "dim", "gcd", "exp", "dx", "dy", "dt", "dz", "dr", "mod",
+                    }
+                    stripped_cmds = re.sub(r"\\[a-zA-Z]+", " ", clean_line)
+                    prose_tokens = [
+                        w for w in re.findall(r"[A-Za-z]{2,}", stripped_cmds)
+                        if w.lower() not in math_words
+                    ]
+                    has_math_syntax = bool(
+                        re.search(r"\\[a-zA-Z]+", clean_line)
+                        or any(op in clean_line for op in ("=", "^", "_", "<", ">", "±", "≤", "≥", "≠", "√", "∫", "∑"))
                     )
+                    if prose_tokens or not has_math_syntax:
+                        results.append(
+                            RecognizedRegion(
+                                bbox=full_box,
+                                type=RegionType.TEXT,
+                                confidence=0.95,
+                                content=clean_line,
+                                latex="",
+                                status="success",
+                                metadata={"engine": "texify"},
+                            )
+                        )
+                    else:
+                        results.append(
+                            RecognizedRegion(
+                                bbox=full_box,
+                                type=RegionType.MATH,
+                                confidence=0.93,
+                                content=f"$${clean_line}$$",
+                                latex=clean_line,
+                                status="success",
+                                metadata={"engine": "texify"},
+                            )
+                        )
             return results if results else None
         except Exception as exc:
             logger.warning(f"Texify full-image recognition skipped ({exc}); using per-region pipeline.")

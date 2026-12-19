@@ -359,8 +359,27 @@ export function autoDetectMathInText(text: string): string {
         continue;
       }
 
-      // Skip option markers like "(a)", "(b)", "(c)", "(d)" or question numbers like "4." or Hindi "(क)" / "१."
+      // Do not glue \text{...} prose wrappers onto an adjacent math span
       const sub = line.substring(index);
+      const textCmdMatch = sub.match(/^\\text\{([^}]*)\}/);
+      if (textCmdMatch && containsProseWords(textCmdMatch[1])) {
+        if (currentSpan) {
+          let spanText = line.substring(currentSpan.start, currentSpan.end);
+          let endAdjustment = 0;
+          while (spanText.length > 0 && /[,.;:?!]$/.test(spanText)) {
+            spanText = spanText.substring(0, spanText.length - 1);
+            endAdjustment++;
+          }
+          if (isValidMathSpan(spanText, currentSpan.tokens.slice(0, currentSpan.tokens.length - endAdjustment))) {
+            mathSpans.push({ start: currentSpan.start, end: currentSpan.end - endAdjustment, text: spanText });
+          }
+          currentSpan = null;
+        }
+        index += textCmdMatch[0].length;
+        continue;
+      }
+
+      // Skip option markers like "(a)", "(b)", "(c)", "(d)" or question numbers like "4." or Hindi "(क)" / "१."
       const optionMatch = sub.match(/^(?:\([a-zA-Z0-9\u0900-\u097F]\)|[\d\u0966-\u096F]+[.)])(?:\s+|$)/u);
       if (optionMatch) {
         if (currentSpan) {
@@ -483,7 +502,8 @@ export function autoDetectMathInText(text: string): string {
 
   processed = processedLines.join("\n");
 
-  // Step 4: Restore placeholders
+  // Step 4: Unwrap stray \text{...} outside placeholders, then restore {{...}} placeholders
+  processed = processed.replace(/\\text\{([^}]*)\}/g, "$1");
   for (let i = 0; i < placeholders.length; i++) {
     const key = getPlaceholderKey(i);
     processed = processed.split(key).join(placeholders[i]);

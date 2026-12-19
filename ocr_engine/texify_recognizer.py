@@ -35,7 +35,9 @@ def normalize_texify_latex(text: str) -> str:
     if not text:
         return ""
     out = text.strip()
-    # KaTeX does not natively define \cosec or \arcsec etc.
+    # KaTeX does not natively define \mbox, \hbox, \cosec, \bm, etc.
+    out = re.sub(r"\\(?:mbox|hbox)(?=\s*\{)", r"\\text", out)
+    out = re.sub(r"\\bm(?=\s*\{)", r"\\boldsymbol", out)
     out = re.sub(r"\\cosec(?![a-zA-Z])", r"\\operatorname{cosec}", out)
     out = re.sub(r"\\cotan(?![a-zA-Z])", r"\\cot", out)
     out = re.sub(r"\\tg(?![a-zA-Z])", r"\\tan", out)

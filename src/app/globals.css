@@ -183,9 +183,9 @@ math {
   padding-right: 0.1em;
 }
 
-/* Display (block) equation paragraph - centered on its own line */
+/* Display (block) equation paragraph - left-aligned on its own line */
 .math-eq-display {
-  text-align: center !important;
+  text-align: left !important;
   margin: 0.5em 0 !important;
 }
 
