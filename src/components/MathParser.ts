@@ -1,4 +1,5 @@
 import { Token, tokenize } from "./MathTokenizer";
+import { cleanLatex, safeRenderKatexToString } from "@/lib/latexSanitizer";
 import {
   greekLetters,
   symbols,
@@ -231,11 +232,18 @@ class Parser {
       if (cmd === "\\rceil") return `<mo>&#x2309;</mo>`;
       if (cmd === "\\langle") return `<mo>&#x27E8;</mo>`;
       if (cmd === "\\rangle") return `<mo>&#x27E9;</mo>`;
-      if (cmd === "\\vert" || cmd === "\\|") return `<mo>|</mo>`;
+      if (cmd === "\\vert") return `<mo>|</mo>`;
+      if (cmd === "\\|") return `<mo>&#x2016;</mo>`;
+      if (cmd === "\\{" || cmd === "\\}") return `<mo>${cmd.slice(1)}</mo>`;
+      if (cmd === "\\," || cmd === "\\:" || cmd === "\\;" || cmd === "\\ " || cmd === "\\quad" || cmd === "\\qquad") return `<mspace width="0.222em"/>`;
+      if (cmd === "\\!") return `<mspace width="-0.166em"/>`;
 
       if (cmd === "\\left" || cmd === "\\right") {
         if (this.peek().type !== "EOF") {
           const dval = this.consume().value;
+          if (dval === "\\{" || dval === "\\}") {
+            return `<mo>${dval.slice(1)}</mo>`;
+          }
           if (dval in delimiterMap) {
             const mapped = delimiterMap[dval];
             return mapped ? `<mo>${mapped}</mo>` : "";
@@ -316,16 +324,21 @@ class Parser {
 
 export function latexToMathML(latex: string): string {
   if (!latex || latex.trim() === "") {
-    return `<math display="inline"><mtext>Equation</mtext></math>`;
+    return `<span class="katex-rendered-math"><span class="katex"><span class="katex-html"><span class="base">Equation</span></span></span></span>`;
   }
   try {
-    const tokens = tokenize(latex);
+    const result = safeRenderKatexToString(latex);
+    if (result.success) {
+      return result.html;
+    }
+    // Try custom token parser as fallback
+    const tokens = tokenize(result.cleanedLatex);
     const parser = new Parser(tokens);
     const mathml = parser.parseExpression();
     return `<math display="inline">${mathml}</math>`;
-  } catch (err) {
-    console.error(err);
-    return `<span style="color:red; font-size: 0.9em;">Syntax Error</span>`;
+  } catch {
+    const sanitized = cleanLatex(latex);
+    return `<span class="katex-rendered-math" style="font-family: serif; font-style: italic;">${sanitized}</span>`;
   }
 }
 

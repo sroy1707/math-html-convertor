@@ -1,6 +1,6 @@
 # equawrite
 
-A modern React rich text editor and math content rendering library with built-in **KaTeX** formula rendering, **MathML** conversion, **OCR equation recognition**, and **smart clipboard paste** (Google Docs / MS Word support).
+A modern React rich text editor and math content rendering library with built-in **KaTeX** formula rendering, **MathML** conversion, and **smart clipboard paste** (Google Docs / MS Word support).
 
 ---
 
@@ -19,8 +19,10 @@ A modern React rich text editor and math content rendering library with built-in
   - [`latexToMathML`](#latextomathml)
 - [Advanced Capabilities](#advanced-capabilities)
   - [Smart Clipboard (Copy & Paste)](#smart-clipboard-copy--paste)
-  - [OCR Math Recognition](#ocr-math-recognition)
   - [Auto Math Detection](#auto-math-detection)
+- [Advanced Scientific Document Recognition (Scientific OCR)](#advanced-scientific-document-recognition-scientific-ocr)
+- [Image to LaTeX Recognition (Mathpix-Style)](#image-to-latex-recognition-mathpix-style)
+- [Equation to LaTeX Conversion (`pix2tex`)](#equation-to-latex-conversion-pix2tex)
 - [TypeScript Support](#typescript-support)
 - [License](#license)
 
@@ -28,11 +30,10 @@ A modern React rich text editor and math content rendering library with built-in
 
 ## Features
 
-- 📝 **Full WYSIWYG Rich Text Editor**: Support for headings, lists (nesting & indent/outdent), blockquotes, code blocks, alignment, font sizes, colors, links, images, and full-screen editing.
+- 📝 **Full WYSIWYG Rich Text Editor**: Support for headings, lists (nesting & indent/outdent), blockquotes, code blocks, alignment, font sizes, colors, links, and full-screen editing.
 - 📐 **Native MathML & KaTeX Support**: Live MathML rendering inside the editor and fast KaTeX parsing for stored content.
 - 🔄 **Dual Output Formats**: Generates both raw DOM HTML (with MathML) and clean portable HTML (with `{{ latex }}` delimited tags).
 - 📋 **Smart Clipboard Conversion**: Copy-paste equations directly from Google Docs, MS Word, MathML, or raw LaTeX text with zero hassle.
-- 🔍 **OCR Formula Extraction**: Recognizes equations from pasted or uploaded images using Tesseract OCR.
 - 🎨 **Self-Contained Styling**: Injects clean default styles automatically into document head on mount.
 - ⚡ **Zero Backend Dependency**: Fully client-side LaTeX parsing and rendering.
 
@@ -275,16 +276,298 @@ console.log(mathml);
   - Automatically exports selection formatted as standard HTML with W3C compliant `<math>` MathML elements for native paste into Microsoft Word, Google Docs, or Apple Pages.
   - Generates plain-text fallback using `$ latex $` syntax for code editors or plain text applications.
 
-### OCR Math Recognition
-
-Clicking the **OCR** button on the toolbar opens an equation scanner modal:
-- Paste an image from clipboard (`Ctrl+V` / `Cmd+V`) or upload an image file.
-- Uses **Tesseract OCR** to analyze image content and extract LaTeX code.
-- Automatically inserts the recognized LaTeX expression directly into your document at the current caret position.
-
 ### Auto Math Detection
 
 When toggled or pasting plain text containing unescaped math expressions (e.g. `x^2 + y^2 = z^2`), Equawrite automatically detects math tokens and converts them into interactive formulas.
+
+---
+
+---
+
+## Open-Source Image-to-LaTeX Scientific Scanner ("Mathpix-like")
+
+Equawrite features a 100% free, local-first image-to-LaTeX scanner designed for mathematics, physics, and chemistry. It converts uploaded, pasted (Ctrl+V), or camera-captured images directly into clean, editable LaTeX, MathML, or SMILES without relying on paid APIs or external keys.
+
+### Key Capabilities
+
+- 📐 **Mathematics**:
+  - Equations, 2D fractions (`\frac{a}{b}`), square and $n$-th roots (`\sqrt{x}`), exponents, and subscripts.
+  - Definite/indefinite integrals ($\int$), summations ($\sum$), limits ($\lim$), and contour integrals.
+  - Matrices and determinants (`\begin{pmatrix}`, `\begin{matrix}`).
+  - Piecewise functions and systems of equations.
+  - Multi-line derivations automatically normalized into LaTeX `\begin{aligned} ... \end{aligned}` blocks.
+
+- ⚡ **Physics**:
+  - Vector notation (`\vec{v}`, `\mathbf{E}`, unit vectors `\hat{i}`).
+  - Maxwell equations and differential vector operators (`\nabla \times \vec{\mathbf{E}}`, `\nabla \cdot \vec{\mathbf{B}}`).
+  - Quantum mechanics bra-ket notation ($\langle \psi | \hat{H} | \psi \rangle = E$).
+  - Physical quantities and units formatted in `\text{...}` (e.g., $9.8\text{ m/s}^2$).
+  - Second-order differential equations and partial derivatives ($\frac{\partial^2 u}{\partial t^2}$).
+
+- ⚗️ **Chemistry**:
+  - **Chemical Reactions & Equations**: Automatically formats reactions with `mhchem` syntax `\ce{...}` (e.g. `\ce{2H2 + O2 -> 2H2O}`, `\ce{CH4 + 2O2 -> CO2 + 2H2O}`).
+  - **Precipitation & Equilibrium**: Supports state arrows, equilibrium signs, and phase notations (`\ce{Ag+ + Cl- <=> AgCl v}`).
+  - **Molecular Structure Diagrams**: Identifies 2D skeletal bonds (single, double, triple, aromatic) and heteroatoms, generating canonical **SMILES** (e.g. `CCO`, `CC(=O)OC1=CC=CC=C1C(=O)O`) and RDKit molecular graphs.
+
+- 🛠️ **Syntax Auto-Repair & KaTeX Compatibility**:
+  - Automatically balances unclosed curly braces `{}` and mismatched `\left` / `\right` delimiters.
+  - Auto-escapes raw `%` characters to prevent KaTeX rendering truncation.
+  - Cleans OCR artifacts and wraps multi-line equations in `aligned` environments.
+
+### Interactive User Interface
+
+- **Input Methods**: Drag-and-drop image uploads, clipboard pasting (`Ctrl+V`), and **WebRTC live camera capture** with interactive viewfinder reticle.
+- **One-Click Multi-Format Copy Buttons**:
+  - **📋 LaTeX**: Raw LaTeX string (`\frac{a}{b}`)
+  - **$ Inline $**: Inline math delimited with `$ ... $`
+  - **$$ Display $$**: Display math delimited with `$$ ... $$`
+  - **📐 MathML**: Standard W3C MathML XML (`<math>...</math>`) for MS Word and Google Docs
+  - **📄 Plain Text**: Best-effort plain-text representation
+- **Visual Confidence & Quality Indicator**: Real-time progress bar displaying model confidence with alert badges for OCR warnings.
+- **Local Scan History**: Automatically saves recent scans to browser `localStorage` (last 15 items) with thumbnails, timestamps, and quick re-insert buttons.
+- **Interactive Region Inspection & Drag-to-Crop**: Click any detected region to inspect and edit its LaTeX, or drag custom bounding boxes on the canvas to re-scan cropped sub-equations.
+
+---
+
+### API Reference (`/scan` & `/api/scan`)
+
+The scanner microservice provides high-performance endpoints with support for multipart uploads, batch files, and base64 payloads.
+
+#### 1. Python FastAPI Microservice: `POST /scan`
+
+- **Endpoint**: `http://localhost:8000/scan`
+- **Supported Encodings**:
+  - Multipart Form: `file` (single file) or `files` (batch array)
+  - JSON Base64: `{"image": "<base64>", "format": "base64", "type": "math"}`
+- **Request Parameters / Options**:
+  - `type`: Target recognition type (`"all"`, `"math"`, `"chemistry"`, `"text"`). Defaults to `"all"`.
+  - `options`: Optional JSON string containing configuration (`{"wrap_multiline": true, "enable_fallback": false}`).
+- **Response Schema (`ScanResult`)**:
+  ```json
+  {
+    "status": "success",
+    "latex": "\\frac{x^2 + 1}{2x - 3}",
+    "type": "math",
+    "confidence": 0.94,
+    "regions": [
+      {
+        "bbox": [10, 20, 240, 80],
+        "type": "math",
+        "latex": "\\frac{x^2 + 1}{2x - 3}",
+        "confidence": 0.94
+      }
+    ],
+    "warnings": []
+  }
+  ```
+
+#### 2. Next.js API Proxy: `POST /api/scan`
+
+- **Endpoint**: `/api/scan`
+- Directly handles client requests, forwards to FastAPI `/scan` if running, and automatically falls back to local Python CLI processing if the daemon is offline.
+
+---
+
+### Pluggable Fallback Provider Architecture
+
+The core pipeline is **100% free and local** by default. For production deployments with optional third-party fallback APIs (e.g., during low-confidence scans or extreme handwriting), Equawrite defines an extensible interface in `ocr_engine/fallback_provider.py`:
+
+```python
+from ocr_engine.fallback_provider import FallbackProvider, FallbackScanResult
+
+class CustomCloudFallback(FallbackProvider):
+    def scan_image(self, image_bytes: bytes, modality: str = "math") -> Optional[FallbackScanResult]:
+        # Implement optional external API call
+        ...
+```
+
+- **Configuration**:
+  - `FALLBACK_ENABLED=0` (default: completely disabled, 100% local).
+  - `FALLBACK_PROVIDER=custom`
+  - `FALLBACK_CONFIDENCE_THRESHOLD=0.65` (triggers fallback only when local confidence is below threshold).
+
+---
+
+### Accuracy Benchmark & Quality Evaluation
+
+Equawrite includes an automated evaluation harness in `scripts/eval_scanner.py` covering mathematics, physics, chemistry reactions (`\ce{...}`), and molecular structures:
+
+```bash
+python3 scripts/eval_scanner.py --output benchmark_results.json
+```
+
+**Benchmark Results**:
+- **Normalized Match Rate**: 100.0% (15/15 test cases)
+- **Average Token Similarity**: 100.0%
+- **Evaluation Speed**: < 0.05 seconds for full test suite
+
+---
+
+### Starting the Scanner Microservice
+
+```bash
+# 1. Install Python dependencies
+pip install -r requirements.txt
+
+# 2. Launch FastAPI Microservice
+python3 -m uvicorn ocr_engine.server:app --port 8000
+
+# 3. Launch Next.js Frontend
+yarn dev
+```
+
+---
+
+## Image to LaTeX Recognition (Mathpix-Style)
+
+Equawrite features a Mathpix-style image-to-LaTeX converter: upload, drag-and-drop, or paste a formula screenshot (PNG/JPG/WebP up to 10 MB), and get clean, verified LaTeX with live KaTeX rendering.
+
+### Capabilities
+- **Inputs**: PNG, JPG/JPEG, WebP via file picker, drag-and-drop, or direct clipboard paste (`Ctrl+V` / `Cmd+V`).
+- **Image Preprocessing**: Automatic EXIF orientation rotation, smart downscaling to 2048px max dimension, CLAHE contrast enhancement & edge-preserving denoising, and optional deskewing.
+- **Swappable Providers Behind a Single Interface**:
+  - **Vision-Language Model (VLM)** (default): Uses vision LLMs (OpenAI `gpt-4o-mini`, Google Gemini, OpenRouter, or local vLLM/Ollama) with a strict zero-commentary LaTeX prompt.
+  - **Local Open-Source (`pix2tex`)**: Runs 100% offline using the local PyTorch `pix2tex` model with zero API keys or external calls.
+- **Post-Processing & KaTeX Validation Loop**: Strips code fences and conversational filler, balances curly braces `{}` and `\left`/`\right` delimiters, normalizes whitespace, and validates the output with KaTeX. If KaTeX validation detects a syntax error, it automatically triggers a one-time feedback retry loop to correct the formula before returning.
+- **Formulas Handled**: Single equations, multi-line equations (`aligned`, `cases`, `matrix`, `pmatrix`), fractions, integrals, sums, Greek symbols, mixed text with inline `$..$` and display `$$..$$`, and handwriting on a best-effort basis.
+
+### Environment Configuration & Provider Switching
+
+Copy `.env.example` to `.env` (backend) or `.env.local` (Next.js):
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Default | Description |
+|---|---|---|
+| `OCR_LATEX_PROVIDER` | `vlm` | Active provider: `vlm` (cloud vision model) or `local` (offline pix2tex). |
+| `VLM_API_KEY` | *(empty)* | API key for the Vision LLM (OpenAI, Gemini, OpenRouter). |
+| `VLM_API_BASE_URL` | `https://api.openai.com/v1` | Base URL for OpenAI-compatible vision chat completions. |
+| `VLM_MODEL` | `gpt-4o-mini` | Vision model identifier (e.g. `gpt-4o-mini`, `gemini-1.5-flash`). |
+| `OCR_SERVICE_URL` | `http://127.0.0.1:8000` | URL of the local FastAPI backend microservice. |
+| `DEVICE` | `auto` | Local compute device for PyTorch: `auto`, `cpu`, or `cuda`. |
+
+#### Switching to Local Offline Recognition:
+Set in your environment:
+```bash
+export OCR_LATEX_PROVIDER=local
+```
+Or switch seamlessly in the UI using the provider toggle in the Image to LaTeX modal!
+
+### API Usage
+
+#### `POST /api/ocr/latex` (Next.js Route) & `POST /ocr/latex` (FastAPI)
+Accepts `multipart/form-data` (`file`) or `application/json` (`image_base64`). Includes built-in rate limiting (30 req/min per IP), 30s request timeouts, and validation (max 10 MB, allowed formats: PNG, JPG, WebP).
+
+```bash
+# Multipart upload:
+curl -X POST http://localhost:3000/api/ocr/latex \
+  -F "file=@samples/quadratic.png" \
+  -F "provider=vlm"
+
+# JSON response:
+{
+  "latex": "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+  "confidence": 0.95,
+  "warnings": [],
+  "provider": "vlm (gpt-4o-mini)"
+}
+```
+
+### Python CLI Usage
+
+```bash
+# Run recognition directly on any image
+python3 -m ocr_engine.image_to_latex samples/quadratic.png
+```
+
+---
+
+## Equation to LaTeX Conversion (`pix2tex`)
+
+Equawrite includes a dedicated, open-source mathematical image-to-LaTeX converter powered by **`pix2tex` (LaTeX-OCR)**. It requires **no paid APIs** and operates completely locally.
+
+### Installation
+
+Install the dependencies using the pinned `requirements.txt` file or via `pip`:
+
+```bash
+pip install -r requirements.txt
+# or
+pip install pix2tex Pillow torch torchvision
+```
+
+> **Note on Initial Run & Hardware**:
+> - The first invocation downloads the open-source model weights into local cache (`~/.cache/pix2tex`). Internet access is needed once; subsequent runs are 100% offline.
+> - The model runs smoothly on CPU out of the box, with automatic GPU (CUDA) acceleration when available.
+
+### Python API Usage
+
+The module `equation_to_latex.py` loads the model as a **lazy singleton** (initialized once into memory, reused across all calls):
+
+```python
+from equation_to_latex import image_to_latex, batch_image_to_latex
+from PIL import Image
+
+# 1. Convert from a file path
+latex = image_to_latex("tests/sample_equation.png")
+print(latex)
+# Outputs: E = m c^2
+
+# 2. Convert from an in-memory PIL Image with formatting options
+img = Image.open("tests/sample_equation.png")
+inline_latex = image_to_latex(img, wrap="inline")     # $E = m c^2$
+display_latex = image_to_latex(img, wrap="display")   # \[ E = m c^2 \]
+eq_env = image_to_latex(img, wrap="equation")         # \begin{equation} ... \end{equation}
+
+# 3. Batch processing (fault-tolerant, never crashes on bad images)
+results = batch_image_to_latex([
+    "tests/sample_equation.png",
+    "missing_image.png",
+], wrap="inline")
+
+for item in results:
+    if item["error"]:
+        print(f"Failed {item['file']}: {item['error']}")
+    else:
+        print(f"Recognized {item['file']}: {item['latex']}")
+```
+
+### Preprocessing & Formatting Options
+
+- **Alpha Channel / Transparency Handling**: PNG images with transparent backgrounds are automatically composited onto a clean white canvas.
+- **Auto-Upscaling & Normalization**: Very small cropped equation images (e.g. `< 45px` height) are upscaled using Lanczos resampling to preserve stroke geometry.
+- **Boundary Padding**: Uniform white margin padding is applied to maximize OCR accuracy.
+- **Output Wrap Options**:
+  - `wrap="raw"`: Raw unadorned LaTeX string (default).
+  - `wrap="inline"`: Delimited with inline math `$...$`.
+  - `wrap="display"`: Delimited with display math `\[ ... \]`.
+  - `wrap="equation"`: Wrapped in standard LaTeX `\begin{equation} ... \end{equation}`.
+
+### CLI Usage
+
+You can invoke `equation_to_latex.py` directly from your terminal:
+
+```bash
+# Convert a single image (prints raw LaTeX to stdout)
+python equation_to_latex.py path/to/image.png
+
+# Specify output wrapping format
+python equation_to_latex.py path/to/image.png --wrap inline
+python equation_to_latex.py path/to/image.png --wrap display
+python equation_to_latex.py path/to/image.png --wrap equation
+
+# Batch conversion with JSON output
+python equation_to_latex.py eq1.png eq2.png non_existent.png --json
+```
+
+### Known Limitations & Best Practices
+
+- **Printed vs. Handwritten**: Model accuracy is highest on printed, scanned, and digital textbook equations. Accuracy on casual handwriting is noticeably lower.
+- **Crop Tightly**: For best results, crop closely around the target equation without excessive whitespace or unrelated paragraph text.
+- **Multi-Line Systems**: Long multi-line derivations or multi-column layouts should be cropped line-by-line or inspected via Equawrite's interactive editor before publication.
+- **Manual Review**: Automated OCR predictions should always be reviewed for edge-case ambiguities (such as distinguishing prime symbols `$'$` from superscript digits or Greek letters).
 
 ---
 

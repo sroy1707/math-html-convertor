@@ -3,12 +3,16 @@
 import { useState } from "react";
 import RichTextEditor from "@/components/RichTextEditor";
 import KatexRenderer from "@/components/KatexRenderer";
+import ScientificOcrModal from "@/components/ScientificOcrModal";
+import ImageToLatexModal from "@/components/ImageToLatexModal";
 
 export default function Home() {
   // State for raw editor HTML and clean {{ latex }} formatted HTML
   const [content, setContent] = useState("<p>Quadratic formula: {{ x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} }}</p>");
   const [cleanLatex, setCleanLatex] = useState("");
   const [showPreview, setShowPreview] = useState(true);
+  const [showOcrModal, setShowOcrModal] = useState(false);
+  const [showImageToLatexModal, setShowImageToLatexModal] = useState(false);
 
   // Handler callback triggered whenever editor content changes
   const handleContentChange = (html: string, cleanLatexHtml: string) => {
@@ -33,6 +37,44 @@ export default function Home() {
           <h1 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "#38bdf8" }}>equawrite Playground</h1>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <button
+            onClick={() => setShowImageToLatexModal(true)}
+            style={{
+              backgroundColor: "rgba(56, 189, 248, 0.18)",
+              color: "#38bdf8",
+              border: "1px solid rgba(56, 189, 248, 0.4)",
+              padding: "6px 14px",
+              borderRadius: "6px",
+              fontSize: "0.85rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              transition: "all 0.2s ease"
+            }}
+          >
+            <span>⚡</span> Image to LaTeX
+          </button>
+          <button
+            onClick={() => setShowOcrModal(true)}
+            style={{
+              backgroundColor: "rgba(16, 185, 129, 0.18)",
+              color: "#34d399",
+              border: "1px solid rgba(16, 185, 129, 0.4)",
+              padding: "6px 14px",
+              borderRadius: "6px",
+              fontSize: "0.85rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              transition: "all 0.2s ease"
+            }}
+          >
+            <span>🔬</span> Scan Image / Document to LaTeX
+          </button>
           <a
             href="/docs"
             style={{
@@ -109,7 +151,9 @@ export default function Home() {
                 padding: "20px",
                 borderRadius: "8px",
                 boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.3)",
-                minHeight: "200px"
+                minHeight: "200px",
+                whiteSpace: "pre-wrap",
+                lineHeight: "1.7"
               }}>
                 <KatexRenderer content={cleanLatex || content} />
               </div>
@@ -117,6 +161,44 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Top-Level Scientific Document OCR Modal */}
+      <ScientificOcrModal
+        isOpen={showOcrModal}
+        onClose={() => setShowOcrModal(false)}
+        onInsertIntoEditor={(html) => {
+          setContent((prev) => prev + html);
+        }}
+      />
+
+      {/* Dedicated Mathpix-Style Image to LaTeX Modal */}
+      <ImageToLatexModal
+        isOpen={showImageToLatexModal}
+        onClose={() => setShowImageToLatexModal(false)}
+        onInsertIntoEditor={(ltx) => {
+          const trimmed = ltx.trim();
+          if (!trimmed) return;
+          // Avoid double-wrapping single equations that already have outer delimiters
+          let normalized = trimmed;
+          if (
+            (normalized.startsWith("$$") && normalized.endsWith("$$") && normalized.length >= 4 && normalized.indexOf("$$", 2) === normalized.length - 2) ||
+            (normalized.startsWith("\\[") && normalized.endsWith("\\]") && normalized.length >= 4 && normalized.indexOf("\\]", 2) === normalized.length - 2) ||
+            (normalized.startsWith("{{") && normalized.endsWith("}}") && normalized.length >= 4 && normalized.indexOf("}}", 2) === normalized.length - 2)
+          ) {
+            normalized = normalized.slice(2, -2).trim();
+            setContent((prev) => `${prev}<p class="math-eq-display">{{ ${normalized} }}</p>`);
+          } else if (
+            normalized.startsWith("$") && normalized.endsWith("$") && normalized.length >= 2 && normalized.indexOf("$", 1) === normalized.length - 1
+          ) {
+            normalized = normalized.slice(1, -1).trim();
+            setContent((prev) => `${prev}<p class="math-eq-display">{{ ${normalized} }}</p>`);
+          } else if (/\$\$[\s\S]+?\$\$|\$[^$]+\$|\\\[[\s\S]+?\\\]|\{\{[\s\S]+?\}\}/.test(normalized)) {
+            setContent((prev) => `${prev}<p>${normalized}</p>`);
+          } else {
+            setContent((prev) => `${prev}<p class="math-eq-display">{{ ${normalized} }}</p>`);
+          }
+        }}
+      />
     </main>
   );
 }

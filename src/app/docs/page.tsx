@@ -3,6 +3,8 @@ import path from "path";
 import Link from "next/link";
 import KatexRenderer from "@/components/KatexRenderer";
 
+export const dynamic = "force-dynamic";
+
 function parseMarkdownToHtml(markdown: string): string {
   let html = markdown;
 
@@ -18,6 +20,7 @@ function parseMarkdownToHtml(markdown: string): string {
     );
     return placeholder;
   });
+
 
   const inlineCodes: string[] = [];
   html = html.replace(/`([^`]+)`/g, (_, code) => {
@@ -235,5 +238,5 @@ export default async function DocsPage() {
         </div>
       </main>
     </div>
-  );
+  ); 
 }

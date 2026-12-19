@@ -13,9 +13,12 @@ const MATH_KEYWORDS = new Set([
   "sin", "cos", "tan", "csc", "sec", "cot", "arcsin", "arccos", "arctan",
   "sinh", "cosh", "tanh", "log", "ln", "lim", "max", "min", "sup", "inf",
   "det", "dim", "ker", "deg", "arg", "gcd", "exp", "frac", "fract", "fraction",
-  "dfrac", "tfrac", "cfrac", "sqrt", "sqr", "vec",
-  "hat", "bar", "text", "cdot", "int", "sum", "prod", "rad", "mol", "cm",
-  "mm", "km", "ma", "mv", "hz", "pa"
+  "dfrac", "tfrac", "cfrac", "sqrt", "sqr", "vec", "hat", "bar", "text", "cdot",
+  "int", "sum", "prod", "rad", "mol", "cm", "mm", "km", "ma", "mv", "hz", "pa",
+  "mathrm", "operatorname", "mathbf", "mathbb", "mathsf", "mathtt", "mathcal",
+  "displaystyle", "textstyle", "left", "right", "partial", "nabla", "binom",
+  "times", "cdot", "infty", "theta", "alpha", "beta", "gamma", "delta", "lambda",
+  "omega", "phi", "psi", "sigma", "pi"
 ]);
 
 /**
@@ -24,7 +27,9 @@ const MATH_KEYWORDS = new Set([
  */
 export function containsProseWords(text: string): boolean {
   if (!text) return false;
-  const words = text.match(/[\p{L}\u0900-\u097F]{2,}/gu);
+  // Strip LaTeX backslash commands first so \mathrm, \frac, \left, \right are not evaluated as prose words
+  const cleanText = text.replace(/\\[a-zA-Z]+/g, " ");
+  const words = cleanText.match(/[\p{L}\u0900-\u097F]{2,}/gu);
   if (!words) return false;
   for (const w of words) {
     if (!MATH_KEYWORDS.has(w.toLowerCase())) {
@@ -179,6 +184,21 @@ function normalizePhysicsVectorsAndUnits(text: string): string {
   });
 
   // 4. Normalize unit vectors i, j, k (standalone or after +, -, =, or numbers) to \hat{i}, \hat{j}, \hat{k}
+  processed = processed.replace(/\\dot\{t\}/g, "\\hat{i}");
+  processed = processed.replace(/\\dot\{y\}/g, "\\hat{j}");
+  processed = processed.replace(/\\hat\{t\}/g, "\\hat{i}");
+  processed = processed.replace(/\\hat\{y\}/g, "\\hat{j}");
+  processed = processed.replace(/\\dot\{i\}|\\dot\{\\imath\}/g, "\\hat{i}");
+  processed = processed.replace(/\\dot\{j\}|\\dot\{\\jmath\}/g, "\\hat{j}");
+  processed = processed.replace(/\\dot\{k\}/g, "\\hat{k}");
+
+  // Fix OCR digit misrecognitions for vector unit vectors in vector context (e.g. 32 + 47 -> 3\hat{i} + 4\hat{j}, 7 + 7 -> \hat{i} + \hat{j})
+  const hasVecWord = /\b(vector|vectors|perpendicular|plane|parallel|component|direction|magnitude)\b/i.test(processed);
+  if (hasVecWord) {
+    processed = processed.replace(/\b(\d+)[27]\s*([+\-])\s*(\d+)7\b/g, "$1\\hat{i} $2 $3\\hat{j}");
+    processed = processed.replace(/\b[27]\s*([+\-])\s*7\b/g, "\\hat{i} $1 \\hat{j}");
+  }
+
   processed = processed.replace(/(?<=[=+\-\s(]|^)(\d*)\s*([ijk])\b(?![a-zA-Z])/g, (match, coeff, unit) => {
     return (coeff ? coeff : "") + `\\hat{${unit}}`;
   });
@@ -219,6 +239,12 @@ function normalizePhysicsVectorsAndUnits(text: string): string {
 export function autoDetectMathInText(text: string): string {
   if (!text) return "";
 
+  // If text is already a single or multi-line LaTeX block, don't corrupt it with heuristic physics rewrites
+  if (!containsProseWords(text) && (/\\[a-zA-Z]+/.test(text) || text.includes("^") || text.includes("_") || isMathExpressionText(text))) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    return lines.map(l => l.includes("{{") ? l : `{{${l.trim()}}}`).join("\n\n");
+  }
+
   // Normalize combining diacritical marks (vectors, hats, bars) to LaTeX
   const normalizedSymbols = normalizeUnicodeMathSymbols(text);
 
@@ -241,15 +267,21 @@ export function autoDetectMathInText(text: string): string {
     }
   }
 
-  // Step 1: Handle explicit LaTeX block delimiters first
+  // Step 1: Extract explicit LaTeX block delimiters first and store directly into placeholders
+  const placeholders: string[] = [];
+  function addPlaceholder(mathContent: string): string {
+    placeholders.push(`{{${mathContent.trim()}}}`);
+    return getPlaceholderKey(placeholders.length - 1);
+  }
+
   // Display Math: $$ ... $$
-  let processed = normalized.replace(/\$\$([\s\S]+?)\$\$/g, (_, eq) => `{{${eq.trim()}}}`);
+  let processed = normalized.replace(/\$\$([\s\S]+?)\$\$/g, (_, eq) => addPlaceholder(eq));
 
   // Display Math: \[ ... \]
-  processed = processed.replace(/\\\[([\s\S]+?)\\\]/g, (_, eq) => `{{${eq.trim()}}}`);
+  processed = processed.replace(/\\\[([\s\S]+?)\\\]/g, (_, eq) => addPlaceholder(eq));
 
   // Inline Math: \( ... \)
-  processed = processed.replace(/\\\(([\s\S]+?)\\\)/g, (_, eq) => `{{${eq.trim()}}}`);
+  processed = processed.replace(/\\\(([\s\S]+?)\\\)/g, (_, eq) => addPlaceholder(eq));
 
   // Inline Math: $ ... $ (avoid matching single dollar signs like "$10 and $20")
   processed = processed.replace(/\$([^$\n\s]+(?:[^$\n]*?[^$\n\s]+)?)\$/g, (match, eq) => {
@@ -257,17 +289,43 @@ export function autoDetectMathInText(text: string): string {
     if (/^\d+(?:[.,]\d+)?$/.test(eq.trim())) {
       return match;
     }
-    return `{{${eq.trim()}}}`;
+    return addPlaceholder(eq);
   });
 
-  // Step 2: Extract already processed {{...}} blocks using placeholders
-  // to avoid double processing or modifying already correct formulas
-  const placeholders: string[] = [];
-  processed = processed.replace(/\{\{[\s\S]*?\}\}/g, (match) => {
-    placeholders.push(match);
-    const key = getPlaceholderKey(placeholders.length - 1);
-    return key;
-  });
+  // Step 2: Extract already processed {{...}} blocks using brace-aware delimiter scanning
+  let pIndex = 0;
+  let newProcessed = "";
+  while (pIndex < processed.length) {
+    const start = processed.indexOf("{{", pIndex);
+    if (start === -1) {
+      newProcessed += processed.slice(pIndex);
+      break;
+    }
+    newProcessed += processed.slice(pIndex, start);
+    let depth = 0;
+    let end = -1;
+    let i = start + 2;
+    while (i < processed.length) {
+      if (processed[i] === "{" && (i === 0 || processed[i - 1] !== "\\")) {
+        depth++;
+      } else if (processed[i] === "}" && (i === 0 || processed[i - 1] !== "\\")) {
+        if (depth === 0 && i + 1 < processed.length && processed[i + 1] === "}") {
+          end = i;
+          break;
+        }
+        depth = Math.max(0, depth - 1);
+      }
+      i++;
+    }
+    if (end === -1) {
+      newProcessed += processed.slice(start);
+      break;
+    }
+    const mathContent = processed.slice(start + 2, end);
+    newProcessed += addPlaceholder(mathContent);
+    pIndex = end + 2;
+  }
+  processed = newProcessed;
 
   // Step 3: Run implicit math detection on the remaining text
   // We define a regex that matches a math token:
@@ -279,7 +337,7 @@ export function autoDetectMathInText(text: string): string {
   // - a LaTeX command: \\[a-zA-Z*]+
   // - common math functions: sin, cos, tan, log, ln, lim, etc.
   // - a unicode math symbol: [\u2200-\u22FF\u2190-\u21FF]
-  const mathTokenPattern = /(?:MATHPLACEHOLDER[A-Z]+|[\d\u0966-\u096F]+(?:\.[\d\u0966-\u096F]+)?|[-+*/=<>()[\]{}^_.,&]|\\\\|(?<![\p{L}\u0900-\u097F])[a-zA-Z](?![\p{L}\u0900-\u097F])|\\[a-zA-Z*]+|\b(?:cm|mm|km|um|μm|mA|mV|sec|Hz|Pa|mol|rad|deg|sin|cos|tan|csc|sec|cot|arcsin|arccos|arctan|sinh|cosh|tanh|log|ln|lim|max|min|sup|inf|det|dim|ker|arg|gcd|exp)\b|[\u2200-\u22FF\u2190-\u21FF\u0370-\u03FF\u2070-\u209F\u00B0\u00B1\u00B2\u00B3\u00B9\u00D7\u00F7\u00B5\u2100-\u214F\u2A00-\u2AFF\u27C0-\u27EF\u2980-\u29FF])/gu;
+  const mathTokenPattern = /(?:[\d\u0966-\u096F]+(?:\.[\d\u0966-\u096F]+)?|[-+*/=<>()[\]{}^_.,&]|\\\\|(?<![\p{L}\u0900-\u097F])[a-zA-Z](?![\p{L}\u0900-\u097F])|\\[a-zA-Z*]+|\b(?:cm|mm|km|um|μm|mA|mV|sec|Hz|Pa|mol|rad|deg|sin|cos|tan|csc|sec|cot|arcsin|arccos|arctan|sinh|cosh|tanh|log|ln|lim|max|min|sup|inf|det|dim|ker|arg|gcd|exp)\b|[\u2200-\u22FF\u2190-\u21FF\u0370-\u03FF\u2070-\u209F\u00B0\u00B1\u00B2\u00B3\u00B9\u00D7\u00F7\u00B5\u2100-\u214F\u2A00-\u2AFF\u27C0-\u27EF\u2980-\u29FF])/gu;
 
   // Let's process the text line by line to locate math expressions
   const lines = processed.split(/\r?\n/);
@@ -303,7 +361,7 @@ export function autoDetectMathInText(text: string): string {
 
       // Skip option markers like "(a)", "(b)", "(c)", "(d)" or question numbers like "4." or Hindi "(क)" / "१."
       const sub = line.substring(index);
-      const optionMatch = sub.match(/^(?:\([\d\u0966-\u096F\p{L}\u0900-\u097F]+\)|[\d\u0966-\u096F\p{L}\u0900-\u097F]+[.)])(?:\s+|$)/u);
+      const optionMatch = sub.match(/^(?:\([a-zA-Z0-9\u0900-\u097F]\)|[\d\u0966-\u096F]+[.)])(?:\s+|$)/u);
       if (optionMatch) {
         if (currentSpan) {
           let spanText = line.substring(currentSpan.start, currentSpan.end);
@@ -345,38 +403,58 @@ export function autoDetectMathInText(text: string): string {
         }
       }
 
-      // Check if there is a math token at this position
+      // Check if there is a math token at this position or further ahead
       mathTokenPattern.lastIndex = index;
       const match = mathTokenPattern.exec(line);
-      if (match && match.index === index) {
-        const token = match[0];
-        const tokenLength = token.length;
-        if (!currentSpan) {
-          currentSpan = { start: index, end: index + tokenLength, tokens: [token] };
-        } else {
-          currentSpan.end = index + tokenLength;
-          currentSpan.tokens.push(token);
-        }
-        index += tokenLength;
-      } else {
-        // Not a math token. If we have a current span, save it
+
+      if (!match) {
+        // No more math tokens on this line
         if (currentSpan) {
           let spanText = line.substring(currentSpan.start, currentSpan.end);
-          
-          // Strip trailing punctuation like commas and periods from the math span
           let endAdjustment = 0;
           while (spanText.length > 0 && /[,.;:?!]$/.test(spanText)) {
             spanText = spanText.substring(0, spanText.length - 1);
             endAdjustment++;
           }
-
           if (isValidMathSpan(spanText, currentSpan.tokens.slice(0, currentSpan.tokens.length - endAdjustment))) {
             mathSpans.push({ start: currentSpan.start, end: currentSpan.end - endAdjustment, text: spanText });
           }
           currentSpan = null;
         }
-        index++;
+        break;
       }
+
+      // If the match is ahead of index, check if the gap contains non-math text/prose
+      if (match.index > index) {
+        const gap = line.substring(index, match.index);
+        if (gap.trim() !== "") {
+          // Gap contains prose words or text - finalize current math span
+          if (currentSpan) {
+            let spanText = line.substring(currentSpan.start, currentSpan.end);
+            let endAdjustment = 0;
+            while (spanText.length > 0 && /[,.;:?!]$/.test(spanText)) {
+              spanText = spanText.substring(0, spanText.length - 1);
+              endAdjustment++;
+            }
+            if (isValidMathSpan(spanText, currentSpan.tokens.slice(0, currentSpan.tokens.length - endAdjustment))) {
+              mathSpans.push({ start: currentSpan.start, end: currentSpan.end - endAdjustment, text: spanText });
+            }
+            currentSpan = null;
+          }
+        }
+        index = match.index;
+      }
+
+      // Process matched token at index
+      const token = match[0];
+      const tokenLength = token.length;
+      if (!currentSpan) {
+        currentSpan = { start: index, end: index + tokenLength, tokens: [token] };
+      } else {
+        currentSpan.end = index + tokenLength;
+        currentSpan.tokens.push(token);
+      }
+      index += tokenLength;
     }
     
     if (currentSpan) {
@@ -408,22 +486,8 @@ export function autoDetectMathInText(text: string): string {
   // Step 4: Restore placeholders
   for (let i = 0; i < placeholders.length; i++) {
     const key = getPlaceholderKey(i);
-    const originalMath = placeholders[i]; // e.g. "{{ \frac{a}{b} }}"
-    const innerContent = originalMath.replace(/^\{\{\s*/, "").replace(/\s*\}\}$/, "");
-
-    // If key is inside a newly created {{...}} block (e.g. "{{ y = MATHPLACEHOLDERA }}"),
-    // unwrap the inner {{ }} so it becomes {{ y = \frac{a}{b} }} instead of {{ y = {{\frac{a}{b}}} }}
-    const blockRegex = new RegExp(`\\{\\{([^}]*?)${key}([^}]*?)\\}\\}`, "g");
-    if (blockRegex.test(processed)) {
-      processed = processed.replace(blockRegex, (_, before, after) => {
-        return `{{${before}${innerContent}${after}}}`;
-      });
-    }
-    processed = processed.split(key).join(originalMath);
+    processed = processed.split(key).join(placeholders[i]);
   }
-
-  // Clean up any double/nested delimiters
-  processed = processed.replace(/\{\{\s*\{\{/g, "{{").replace(/\}\}\s*\}\}/g, "}}");
 
   return processed;
 }

@@ -113,7 +113,13 @@ export function tokenize(input: string): Token[] {
     if (char === "\\") {
       let word = "\\";
       i++;
-      while (i < input.length && /[a-zA-Z*]/.test(input[i])) {
+      if (i < input.length && /[a-zA-Z*]/.test(input[i])) {
+        while (i < input.length && /[a-zA-Z*]/.test(input[i])) {
+          word += input[i];
+          i++;
+        }
+      } else if (i < input.length) {
+        // Escaped punctuation or single-symbol command e.g. \{, \}, \,, \;, \:, \!, \|, \\, \ 
         word += input[i];
         i++;
       }

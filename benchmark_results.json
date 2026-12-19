@@ -1,0 +1,160 @@
+{
+  "timestamp": "2026-10-17 12:47:05",
+  "total_cases": 15,
+  "elapsed_seconds": 0.025,
+  "normalized_match_rate_pct": 100.0,
+  "exact_match_rate_pct": 93.3,
+  "avg_token_similarity": 1.0,
+  "details": [
+    {
+      "domain": "Math",
+      "category": "Fractions & Roots",
+      "type": "math/physics",
+      "predicted": "f(x) = \\frac{x^2 + 1}{\\sqrt{2x - 3}}",
+      "ground_truth": "f(x) = \\frac{x^2 + 1}{\\sqrt{2x - 3}}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Math",
+      "category": "Definite Integral",
+      "type": "math/physics",
+      "predicted": "\\int_{0}^{\\infty} e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}",
+      "ground_truth": "\\int_{0}^{\\infty} e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Math",
+      "category": "Matrix & Brackets",
+      "type": "math/physics",
+      "predicted": "\\begin{matrix} a & b \\\\ c & d \\end{matrix}",
+      "ground_truth": "\\begin{matrix} a & b \\\\ c & d \\end{matrix}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Math",
+      "category": "Multi-line Equation",
+      "type": "math/physics",
+      "predicted": "\\begin{aligned}\n  x + y &= 10 \\\\\n  2x - y &= 5\n\\end{aligned}",
+      "ground_truth": "\\begin{aligned} x + y &= 10 \\\\ 2x - y &= 5 \\end{aligned}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Physics",
+      "category": "Maxwell Equation (Curl & Vectors)",
+      "type": "math/physics",
+      "predicted": "\\nabla \\times \\vec{E} = -\\frac{\\partial \\vec{B}}{\\partial t}",
+      "ground_truth": "\\nabla \\times \\vec{E} = -\\frac{\\partial \\vec{B}}{\\partial t}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Physics",
+      "category": "Quantum Bra-Ket",
+      "type": "math/physics",
+      "predicted": "\\langle \\psi | \\hat{H} | \\psi \\rangle = E_n",
+      "ground_truth": "\\langle \\psi | \\hat{H} | \\psi \\rangle = E_n",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Physics",
+      "category": "Physical Units & Values",
+      "type": "math/physics",
+      "predicted": "g = 9.8\\text{ m/s}^2",
+      "ground_truth": "g = 9.8\\text{ m/s}^2",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Physics",
+      "category": "Differential Operator",
+      "type": "math/physics",
+      "predicted": "\\frac{d^2 x}{dt^2} + \\omega_0^2 x = 0",
+      "ground_truth": "\\frac{d^2 x}{dt^2} + \\omega_0^2 x = 0",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Chemistry",
+      "category": "Water Synthesis Reaction",
+      "type": "reaction",
+      "predicted": "\\ce{2H2 + O2 -> 2H2O}",
+      "ground_truth": "\\ce{2H2 + O2 -> 2H2O}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Chemistry",
+      "category": "Methane Combustion",
+      "type": "reaction",
+      "predicted": "\\ce{CH4 + 2O2 -> CO2 + 2H2O}",
+      "ground_truth": "\\ce{CH4 + 2O2 -> CO2 + 2H2O}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Chemistry",
+      "category": "Precipitation / State Reaction",
+      "type": "reaction",
+      "predicted": "\\ce{Ag+ + Cl- -> AgCl v}",
+      "ground_truth": "\\ce{Ag+ + Cl- -> AgCl v}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Chemistry",
+      "category": "Ethanol Molecule",
+      "type": "smiles",
+      "predicted": "CCO",
+      "ground_truth": "CCO",
+      "is_valid": true,
+      "similarity": 1.0,
+      "pass": true
+    },
+    {
+      "domain": "Chemistry",
+      "category": "Aspirin (Acetylsalicylic Acid)",
+      "type": "smiles",
+      "predicted": "CC(=O)OC1=CC=CC=C1C(=O)O",
+      "ground_truth": "CC(=O)OC1=CC=CC=C1C(=O)O",
+      "is_valid": true,
+      "similarity": 1.0,
+      "pass": true
+    },
+    {
+      "domain": "Repair",
+      "category": "Unbalanced Braces Auto-repair",
+      "type": "math/physics",
+      "predicted": "\\frac{1}{2 + x}",
+      "ground_truth": "\\frac{1}{2 + x}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    },
+    {
+      "domain": "Repair",
+      "category": "Unescaped Percent",
+      "type": "math/physics",
+      "predicted": "50\\% \\text{ purity}",
+      "ground_truth": "50\\% \\text{ purity}",
+      "similarity": 1.0,
+      "normalized_match": true,
+      "pass": true
+    }
+  ]
+}

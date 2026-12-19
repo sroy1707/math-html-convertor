@@ -1,0 +1,5 @@
+{
+  "samples/quadratic.png": "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+  "samples/matrix.png": "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
+  "samples/integral.png": "\\int_{0}^{\\infty} e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}"
+}

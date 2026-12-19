@@ -8,12 +8,11 @@ interface EditorToolbarProps {
   handleSizeChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   handleHeadingChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   insertLink: () => void;
-  insertImage: () => void;
+  insertImage?: () => void;
   handleOpenMathModal: () => void;
+  handleOpenOcrModal?: () => void;
   showLatexView: boolean;
   handleShowLatex: () => void;
-  saveSelection: () => void;
-  setIsOcrModalOpen: (open: boolean) => void;
   isFullscreen: boolean;
   toggleFullscreen: () => void;
 }
@@ -28,10 +27,9 @@ export default function EditorToolbar({
   insertLink,
   insertImage,
   handleOpenMathModal,
+  handleOpenOcrModal,
   showLatexView,
   handleShowLatex,
-  saveSelection,
-  setIsOcrModalOpen,
   isFullscreen,
   toggleFullscreen,
 }: EditorToolbarProps) {
@@ -610,22 +608,24 @@ export default function EditorToolbar({
       </button>
 
       {/* Insert Image */}
-      <button
-        onMouseDown={(e) => { e.preventDefault(); insertImage(); }}
-        style={{
-          padding: "6px",
-          backgroundColor: "transparent",
-          border: "none",
-          borderRadius: "6px",
-          cursor: "pointer",
-          color: "#475569",
-        }}
-        title="Insert Image"
-      >
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375 0 11-.75 0 .375 0 01.75 0z" />
-        </svg>
-      </button>
+      {insertImage && (
+        <button
+          onMouseDown={(e) => { e.preventDefault(); insertImage(); }}
+          style={{
+            padding: "6px",
+            backgroundColor: "transparent",
+            border: "none",
+            borderRadius: "6px",
+            cursor: "pointer",
+            color: "#475569",
+          }}
+          title="Insert Image"
+        >
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+          </svg>
+        </button>
+      )}
 
       {/* Insert Code Block */}
       <button
@@ -672,56 +672,58 @@ export default function EditorToolbar({
         Math Equation
       </button>
 
-      {/* SHOW LATEX SOURCE */}
+      {/* SCAN SCIENTIFIC DOCUMENT (🔬) */}
+      {handleOpenOcrModal && (
+        <button
+          onClick={handleOpenOcrModal}
+          style={{
+            padding: "6px 10px",
+            backgroundColor: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            borderRadius: "6px",
+            cursor: "pointer",
+            color: "#1d4ed8",
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+            fontWeight: 600,
+            fontSize: "0.75rem",
+            transition: "all 0.2s",
+          }}
+          onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#dbeafe")}
+          onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "#eff6ff")}
+          title="Scan Image or Document to Proper LaTeX (Math, Chemistry, Text)"
+        >
+          <span style={{ fontSize: "0.9rem" }}>🔬</span>
+          Scan Image to LaTeX
+        </button>
+      )}
+
+      {/* SHOW LATEX CODE MODE */}
       <button
         onClick={handleShowLatex}
         style={{
-          padding: "6px",
-          backgroundColor: showLatexView ? "#eff6ff" : "transparent",
-          border: "none",
-          borderRadius: "6px",
-          cursor: "pointer",
-          color: showLatexView ? "#2563eb" : "#475569",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        title={showLatexView ? "Show Visual Editor" : "Show LaTeX Source"}
-      >
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
-        </svg>
-      </button>
-
-      {/* OCR SCAN BUTTON */}
-      <button
-        onClick={() => {
-          saveSelection();
-          setIsOcrModalOpen(true);
-        }}
-        style={{
           padding: "6px 10px",
-          backgroundColor: "#f1f5f9",
-          border: "1px solid #e2e8f0",
+          backgroundColor: showLatexView ? "#dbeafe" : "#f8fafc",
+          border: showLatexView ? "1px solid #93c5fd" : "1px solid #e2e8f0",
           borderRadius: "6px",
           cursor: "pointer",
-          color: "#0f172a",
+          color: showLatexView ? "#1d4ed8" : "#334155",
           display: "flex",
           alignItems: "center",
-          gap: "4px",
+          gap: "5px",
           fontWeight: 600,
           fontSize: "0.75rem",
           transition: "all 0.2s",
         }}
-        onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#e2e8f0")}
-        onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "#f1f5f9")}
-        title="Scan Equation from Image (OCR)"
+        title={showLatexView ? "Switch to Visual Editor" : "Switch to LaTeX Code Mode"}
       >
         <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
         </svg>
-        Scan Image
+        {showLatexView ? "Visual Mode" : "Code Mode"}
       </button>
+
 
       {/* Clear Formatting */}
       <button

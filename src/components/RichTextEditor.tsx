@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import EquationEditorModal from "./EquationEditorModal";
-import EquationOcrModal from "./EquationOcrModal";
 import { latexToMathML } from "./MathParser";
 import { clipboardMathToLatexText, convertMathMLToLatex } from "./PasteMath";
-import { autoDetectMathInText } from "./MathDetector";
+import { autoDetectMathInText, containsProseWords } from "./MathDetector";
 import LinkModal from "./LinkModal";
+import ScientificOcrModal from "./ScientificOcrModal";
+import { findClosingLatexDelimiter, cleanLatex } from "@/lib/latexSanitizer";
+import { scanAndConvertImageNode } from "@/app/editor-dom";
 
 import {
   escapeHtml,
@@ -209,12 +211,20 @@ sub {
   font-size: 0.75em !important;
   line-height: 0 !important;
 }
+
+@keyframes equawrite-spin {
+  to { transform: rotate(360deg); }
+}
 `;
 
 interface RichTextEditorProps {
   initialContent: string;
   onContentChange: (html: string, cleanLatexHtml: string) => void;
-  onStatsChange?: (stats: { words: number; chars: number; readTime: number }) => void;
+  onStatsChange?: (stats: {
+    words: number;
+    chars: number;
+    readTime: number;
+  }) => void;
   onPageStatsChange?: (pageStats: { current: number; total: number }) => void;
 }
 
@@ -228,7 +238,6 @@ interface _TextSegment {
   };
 }
 
-
 export default function RichTextEditor({
   initialContent,
   onContentChange,
@@ -238,17 +247,21 @@ export default function RichTextEditor({
   const editorRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
-
+  const lastEmittedHtmlRef = useRef<string | null>(null);
   // Math modal states
   const [isMathModalOpen, setIsMathModalOpen] = useState(false);
   const [mathInitialLatex, setMathInitialLatex] = useState("");
-  const [editingMathElement, setEditingMathElement] = useState<HTMLElement | null>(null);
-  const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
+  const [editingMathElement, setEditingMathElement] =
+    useState<HTMLElement | null>(null);
 
   // Link modal states
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [linkText, setLinkText] = useState("ABC");
   const [linkUrl, setLinkUrl] = useState("https://abc.com");
+
+  // Scientific Document OCR modal state
+  const [isOcrModalOpen, setIsOcrModalOpen] = useState(false);
+  const [ocrInitialFile, setOcrInitialFile] = useState<File | null>(null);
 
   // Editor configuration states
   const [activeFormats, setActiveFormats] = useState<string[]>([]);
@@ -268,7 +281,10 @@ export default function RichTextEditor({
 
   // Dynamically inject self-contained editor styles into document head on mount
   useEffect(() => {
-    if (typeof document !== "undefined" && !document.getElementById("equawrite-styles")) {
+    if (
+      typeof document !== "undefined" &&
+      !document.getElementById("equawrite-styles")
+    ) {
       const style = document.createElement("style");
       style.id = "equawrite-styles";
       style.innerHTML = EDITOR_STYLES;
@@ -277,13 +293,20 @@ export default function RichTextEditor({
   }, []);
 
   const isMobile = windowWidth < 768;
-  // Set initial content when the component mounts or initialContent changes
+  // Set initial content when the component mounts or initialContent changes externally
   useEffect(() => {
-    if (editorRef.current && initialContent !== editorRef.current.innerHTML) {
-      editorRef.current.innerHTML = initialContent;
+    if (
+      editorRef.current &&
+      initialContent !== lastEmittedHtmlRef.current &&
+      initialContent !== editorRef.current.innerHTML
+    ) {
+      const parsed = parsePastedLatexText(initialContent);
+      editorRef.current.innerHTML = parsed;
+      lastEmittedHtmlRef.current = editorRef.current.innerHTML;
+      const nextCleanLatex = getCleanLatexHtml(editorRef.current.innerHTML);
+      setCleanLatexHtml(nextCleanLatex);
+      onContentChange(editorRef.current.innerHTML, nextCleanLatex);
     }
-    // TODO: We will later parse initialContent into our documentModel here.
-    updateStatsAndHTML();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialContent]);
 
@@ -301,10 +324,8 @@ export default function RichTextEditor({
     };
   }, []);
 
-
-  // Convert raw editor HTML to clean {{latex}} format for the export panel
+  // Convert raw editor HTML to clean {{latex}} format for the export panel and LaTeX Mode
   const getCleanLatexHtml = (rawHtml: string): string => {
-    // Use a temporary DOM element to parse and transform
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = rawHtml;
 
@@ -316,18 +337,122 @@ export default function RichTextEditor({
       span.parentNode?.replaceChild(replacement, span);
     });
 
-    // Remove zero-width spaces (\u200B) and convert non-breaking spaces (&nbsp; / \u00A0) into normal spaces
-    const cleanHtml = tempDiv.innerHTML
+    let plainText = "";
+    const buildText = (node: Node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as HTMLElement;
+        const tag = el.tagName.toLowerCase();
+        if (tag === "br") {
+          plainText += "\n";
+          return;
+        }
+        Array.from(el.childNodes).forEach(buildText);
+        if (
+          tag === "p" ||
+          tag === "div" ||
+          tag === "h1" ||
+          tag === "h2" ||
+          tag === "h3" ||
+          tag === "li"
+        ) {
+          plainText += "\n";
+        }
+      } else if (node.nodeType === Node.TEXT_NODE) {
+        plainText += node.textContent ?? "";
+      }
+    };
+    buildText(tempDiv);
+
+    return plainText
+      .trim()
       .replace(/\u200B/g, "")
       .replace(/&nbsp;/gi, " ")
       .replace(/\u00A0/g, " ");
-    return cleanHtml;
+  };
+
+  // Automatically transforms typed {{formula}}, $$formula$$, or \[formula\] in contenteditable text nodes into rendered KaTeX equations
+  const checkAndRenderTypedMathInEditor = () => {
+    if (!editorRef.current) return;
+    const html = editorRef.current.innerHTML;
+    if (!html.includes("{{") && !html.includes("$$") && !html.includes("\\["))
+      return;
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return;
+
+    const walker = document.createTreeWalker(
+      editorRef.current,
+      NodeFilter.SHOW_TEXT,
+    );
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const text = node.textContent || "";
+      let start = -1;
+      let end = -1;
+      const prefixLen = 2;
+      const suffixLen = 2;
+      if (text.includes("{{") && text.includes("}}")) {
+        start = text.indexOf("{{");
+        end = findClosingLatexDelimiter(text, start);
+      } else if (text.includes("$$")) {
+        start = text.indexOf("$$");
+        const nextIdx = text.indexOf("$$", start + 2);
+        if (nextIdx !== -1) {
+          end = nextIdx;
+        }
+      } else if (text.includes("\\[") && text.includes("\\]")) {
+        start = text.indexOf("\\[");
+        const nextIdx = text.indexOf("\\]", start + 2);
+        if (nextIdx !== -1) {
+          end = nextIdx;
+        }
+      }
+
+      if (start !== -1 && end > start) {
+        const rawLatex = text.slice(start + prefixLen, end).trim();
+        if (rawLatex) {
+          const cleanedLatex = cleanLatex(rawLatex);
+          const mathml = latexToMathML(cleanedLatex);
+          const escapedLatex = escapeHtml(cleanedLatex);
+          const span = document.createElement("span");
+          span.className = "math-eq-container";
+          span.setAttribute("data-latex", escapedLatex);
+          span.setAttribute("contenteditable", "false");
+          span.innerHTML = mathml;
+
+          const beforeText = document.createTextNode(text.slice(0, start));
+          const afterText = document.createTextNode(
+            text.slice(end + suffixLen),
+          );
+          const spacer = document.createTextNode("\u200B");
+
+          const parent = node.parentNode;
+          if (parent) {
+            parent.insertBefore(beforeText, node);
+            parent.insertBefore(span, node);
+            parent.insertBefore(spacer, node);
+            parent.insertBefore(afterText, node);
+            parent.removeChild(node);
+
+            // Position caret right after spacer
+            const newRange = document.createRange();
+            newRange.setStart(spacer, spacer.length);
+            newRange.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(newRange);
+            savedRangeRef.current = newRange.cloneRange();
+            break;
+          }
+        }
+      }
+    }
   };
 
   // Sync editor innerHTML with HTML output & document saving
   const updateStatsAndHTML = () => {
     if (!editorRef.current) return;
+    checkAndRenderTypedMathInEditor();
     const content = editorRef.current.innerHTML;
+    lastEmittedHtmlRef.current = content;
     const cleanLatex = getCleanLatexHtml(content);
     setCleanLatexHtml(cleanLatex);
     onContentChange(content, cleanLatex);
@@ -338,7 +463,6 @@ export default function RichTextEditor({
     const chars = cleanText.length;
     const words = cleanText === "" ? 0 : cleanText.split(/\s+/).length;
     const readTime = Math.max(1, Math.ceil(words / 200)); // Average 200 WPM
-    // setStats({ words, chars, readTime });
     onStatsChange?.({ words, chars, readTime });
 
     // Page stats based on A4 scroll height
@@ -352,7 +476,8 @@ export default function RichTextEditor({
         const rect = range.getBoundingClientRect();
         const editorRect = editorRef.current.getBoundingClientRect();
         if (rect && editorRect) {
-          const caretOffset = rect.top - editorRect.top + editorRef.current.scrollTop;
+          const caretOffset =
+            rect.top - editorRect.top + editorRef.current.scrollTop;
           current = Math.ceil(caretOffset / 1056) || 1;
         }
       } catch {
@@ -404,20 +529,7 @@ export default function RichTextEditor({
   // Document formatting commands
   const execFormat = (command: string, value: string = "") => {
     restoreSelection();
-
-    // --- Refactored "bold" command ---
-    if (command === "bold") {
-      // This is a placeholder for a real implementation.
-      // A real implementation would:
-      // 1. Get the current selection range.
-      // 2. Find the corresponding segments in our `documentModel`.
-      // 3. Toggle the `bold: true` attribute on those segments.
-      // 4. Re-render the document model to the DOM.
-      console.log("Applying bold format to the document model (not implemented yet).");
-    } else {
-      // Fallback to the old method for other commands
-      document.execCommand(command, false, value);
-    }
+    document.execCommand(command, false, value);
     checkSelectionFormats();
     updateStatsAndHTML();
     if (editorRef.current) editorRef.current.focus();
@@ -440,7 +552,9 @@ export default function RichTextEditor({
 
   const insertLink = () => {
     saveSelection();
-    const selectedText = savedRangeRef.current ? savedRangeRef.current.toString().trim() : "";
+    const selectedText = savedRangeRef.current
+      ? savedRangeRef.current.toString().trim()
+      : "";
     setLinkText(selectedText);
     setLinkUrl("");
     setIsLinkModalOpen(true);
@@ -455,15 +569,16 @@ export default function RichTextEditor({
   };
 
   const insertImage = () => {
-    const url = prompt("Enter Image URL:");
+    saveSelection();
+    const url = prompt("Enter Image URL (or paste image data URL):");
     if (url) {
       restoreSelection();
-      // Use escapeHtml to prevent XSS from the URL attribute
-      const imageHtml = `<img src="${escapeHtml(url)}" alt="" style="max-width: 100%; height: auto;" />`;
+      const imageHtml = `<p><img src="${escapeHtml(url)}" alt="" style="max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0;" /></p>`;
       insertHtmlAtCursor(imageHtml);
       updateStatsAndHTML();
     }
   };
+
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Tab") {
       const selection = window.getSelection();
@@ -517,7 +632,11 @@ export default function RichTextEditor({
     }
 
     if (!range && savedRangeRef.current) {
-      if (editorRef.current.contains(savedRangeRef.current.commonAncestorContainer)) {
+      if (
+        editorRef.current.contains(
+          savedRangeRef.current.commonAncestorContainer,
+        )
+      ) {
         range = savedRangeRef.current.cloneRange();
       }
     }
@@ -555,85 +674,279 @@ export default function RichTextEditor({
     }
   };
 
+  // Auto-balance opening and closing LaTeX curly braces
+  const balanceLatexBraces = (latex: string): string => {
+    let openCount = 0;
+    let clean = latex.trim();
+    for (let i = 0; i < clean.length; i++) {
+      const char = clean[i];
+      const prevChar = i > 0 ? clean[i - 1] : "";
+      const isEscaped = prevChar === "\\" && (i < 2 || clean[i - 2] !== "\\");
+      if (!isEscaped) {
+        if (char === "{") openCount++;
+        else if (char === "}") {
+          if (openCount > 0) openCount--;
+        }
+      }
+    }
+    if (openCount > 0) {
+      clean += "}".repeat(openCount);
+    }
+    return clean;
+  };
+
   // Parse pasted plain-text that may contain {{latex}} notation
   // and convert it into editor-compatible HTML with rendered equations.
   const parsePastedLatexText = (text: string): string => {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (!text) return "";
 
-    const processLine = (line: string): string => {
-      let position = 0;
-      let resultHtml = "";
-
-      while (position < line.length) {
-        const start = line.indexOf("{{", position);
-        if (start === -1) {
-          resultHtml += escapeHtml(line.slice(position));
-          break;
+    // If input already contains structured HTML markup (e.g. from OCR modal, clipboard, or rich content)
+    if (
+      /<[a-z][\s\S]*>/i.test(text) &&
+      !text.startsWith('<span class="math-eq-container"')
+    ) {
+      if (typeof document !== "undefined") {
+        const doc = new DOMParser().parseFromString(text, "text/html");
+        const walker = document.createTreeWalker(
+          doc.body,
+          NodeFilter.SHOW_TEXT,
+        );
+        const textNodes: Text[] = [];
+        let n: Node | null;
+        while ((n = walker.nextNode())) {
+          if (!n.parentElement?.closest(".math-eq-container")) {
+            textNodes.push(n as Text);
+          }
         }
 
-        if (start > position) {
-          resultHtml += escapeHtml(line.slice(position, start));
-        }
-
-        // Find closing }} using brace-depth counting
-        let end = -1;
-        let braceDepth = 0;
-        let p = start + 2;
-
-        while (p < line.length) {
-          const char = line[p];
-          const prevChar = p > 0 ? line[p - 1] : "";
-          const isEscaped = prevChar === "\\" && (p < 2 || line[p - 2] !== "\\");
-
-          if (!isEscaped) {
-            if (char === "{") {
-              braceDepth++;
-            } else if (char === "}") {
-              if (braceDepth > 0) {
-                braceDepth--;
-              } else if (p + 1 < line.length && line[p + 1] === "}") {
-                end = p;
+        for (const tn of textNodes) {
+          let nodeText = tn.textContent || "";
+          if (
+            !nodeText.includes("{{") &&
+            (nodeText.includes("$") ||
+              /\\[a-zA-Z]+/.test(nodeText) ||
+              /[\^_]/.test(nodeText))
+          ) {
+            nodeText = autoDetectMathInText(nodeText);
+          }
+          if (nodeText.includes("{{")) {
+            const spanContainer = document.createElement("span");
+            let pos = 0;
+            while (pos < nodeText.length) {
+              const start = nodeText.indexOf("{{", pos);
+              if (start === -1) {
+                spanContainer.appendChild(
+                  document.createTextNode(nodeText.slice(pos)),
+                );
                 break;
               }
+              if (start > pos) {
+                spanContainer.appendChild(
+                  document.createTextNode(nodeText.slice(pos, start)),
+                );
+              }
+              const end = findClosingLatexDelimiter(nodeText, start);
+              if (end === -1) {
+                spanContainer.appendChild(
+                  document.createTextNode(nodeText.slice(start)),
+                );
+                break;
+              }
+              const rawFormula = nodeText.slice(start + 2, end).trim();
+              const cleanedFormula = cleanLatex(rawFormula);
+              try {
+                const mathml = latexToMathML(cleanedFormula);
+                const escapedLatex = escapeHtml(cleanedFormula);
+                const eqSpan = document.createElement("span");
+                eqSpan.className = "math-eq-container";
+                eqSpan.setAttribute("data-latex", escapedLatex);
+                eqSpan.setAttribute("contenteditable", "false");
+                eqSpan.innerHTML = mathml;
+                spanContainer.appendChild(eqSpan);
+              } catch {
+                const escapedLatex = escapeHtml(cleanedFormula);
+                const eqSpan = document.createElement("span");
+                eqSpan.className = "math-eq-container";
+                eqSpan.setAttribute("data-latex", escapedLatex);
+                eqSpan.setAttribute("contenteditable", "false");
+                eqSpan.innerHTML = latexToMathML(cleanedFormula);
+                spanContainer.appendChild(eqSpan);
+              }
+              pos = end + 2;
+            }
+            const parent = tn.parentNode;
+            if (parent) {
+              while (spanContainer.firstChild) {
+                parent.insertBefore(spanContainer.firstChild, tn);
+              }
+              parent.removeChild(tn);
             }
           }
-          p++;
         }
+        return doc.body.innerHTML;
+      }
+    }
 
-        if (end === -1) {
-          resultHtml += escapeHtml(line.slice(start));
-          break;
-        }
+    // Plain text branch: auto-detect math expressions and delimiters
+    let formattedText = text;
+    if (
+      !formattedText.includes("{{") &&
+      (formattedText.includes("$") ||
+        /\\[a-zA-Z]+/.test(formattedText) ||
+        /[\^_]/.test(formattedText))
+    ) {
+      formattedText = autoDetectMathInText(formattedText);
+    }
 
-        const latex = line.slice(start + 2, end).trim();
-        const mathml = latexToMathML(latex);
-        const escapedLatex = escapeHtml(latex);
-        resultHtml += `<span class="math-eq-container" data-latex="${escapedLatex}" contenteditable="false">${mathml}</span>`;
+    const cleanText = formattedText
+      .replace(/<p[^>]*>/gi, "\n")
+      .replace(/<\/p>/gi, "\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<div[^>]*>/gi, "\n")
+      .replace(/<\/div>/gi, "\n");
 
-        position = end + 2;
+    // Extract delimited math blocks BEFORE splitting lines so multi-line LaTeX
+    // (pmatrix, bmatrix, cases, align, aligned, etc.) survives round-trips intact.
+    const extractedMath: Array<{ latex: string; isDisplay: boolean }> = [];
+    const placeholderPrefix = "__EQUAWRITE_MATH_BLOCK_";
+    let tokenizedText = "";
+    let scanPos = 0;
+
+    while (scanPos < cleanText.length) {
+      const idxDoubleBrace = cleanText.indexOf("{{", scanPos);
+      const idxDoubleDollar = cleanText.indexOf("$$", scanPos);
+      const idxSlashBracket = cleanText.indexOf("\\[", scanPos);
+
+      const candidates: Array<{
+        idx: number;
+        kind: "brace" | "dollar" | "bracket";
+      }> = [];
+      if (idxDoubleBrace !== -1)
+        candidates.push({ idx: idxDoubleBrace, kind: "brace" });
+      if (idxDoubleDollar !== -1)
+        candidates.push({ idx: idxDoubleDollar, kind: "dollar" });
+      if (idxSlashBracket !== -1)
+        candidates.push({ idx: idxSlashBracket, kind: "bracket" });
+
+      if (candidates.length === 0) {
+        tokenizedText += cleanText.slice(scanPos);
+        break;
       }
 
-      return resultHtml;
+      candidates.sort((a, b) => a.idx - b.idx);
+      const next = candidates[0];
+      if (next.idx > scanPos) {
+        tokenizedText += cleanText.slice(scanPos, next.idx);
+      }
+
+      let endIdx = -1;
+      let isDisplay = false;
+      if (next.kind === "brace") {
+        endIdx = findClosingLatexDelimiter(cleanText, next.idx);
+      } else if (next.kind === "dollar") {
+        endIdx = cleanText.indexOf("$$", next.idx + 2);
+        isDisplay = true;
+      } else if (next.kind === "bracket") {
+        endIdx = cleanText.indexOf("\\]", next.idx + 2);
+        isDisplay = true;
+      }
+
+      if (endIdx === -1) {
+        const rawFallback = cleanText
+          .slice(next.idx + 2)
+          .replace(/\}\}+$/, "")
+          .trim();
+        if (next.kind === "brace" && rawFallback) {
+          const id = extractedMath.length;
+          extractedMath.push({
+            latex: balanceLatexBraces(rawFallback),
+            isDisplay: false,
+          });
+          tokenizedText += `${placeholderPrefix}${id}__`;
+          break;
+        }
+        tokenizedText += cleanText.slice(next.idx, next.idx + 2);
+        scanPos = next.idx + 2;
+        continue;
+      }
+
+      const rawFormula = cleanText.slice(next.idx + 2, endIdx).trim();
+      const id = extractedMath.length;
+      extractedMath.push({ latex: rawFormula, isDisplay });
+      tokenizedText += `${placeholderPrefix}${id}__`;
+      scanPos =
+        endIdx +
+        (next.kind === "brace" && cleanText[endIdx + 1] !== "}" ? 1 : 2);
+    }
+
+    const lines = tokenizedText
+      .split(/\r?\n/)
+      .filter((l) => l.trim().length > 0);
+    const placeholderRegex = new RegExp(`${placeholderPrefix}(\\d+)__`, "g");
+
+    const processLine = (
+      line: string,
+    ): { html: string; isOnlyDisplayMath: boolean } => {
+      let resultHtml = "";
+      let lastIdx = 0;
+      let match: RegExpExecArray | null;
+      placeholderRegex.lastIndex = 0;
+
+      while ((match = placeholderRegex.exec(line)) !== null) {
+        if (match.index > lastIdx) {
+          resultHtml += escapeHtml(line.slice(lastIdx, match.index));
+        }
+        const entry = extractedMath[Number(match[1])];
+        if (entry) {
+          const cleanedLatex = cleanLatex(entry.latex);
+          const mathml = latexToMathML(cleanedLatex);
+          const escapedLatex = escapeHtml(cleanedLatex);
+          const displayAttr = entry.isDisplay ? ` data-display="true"` : "";
+          resultHtml += `<span class="math-eq-container" data-latex="${escapedLatex}"${displayAttr} contenteditable="false">${mathml}</span>`;
+        }
+        lastIdx = match.index + match[0].length;
+      }
+
+      if (lastIdx < line.length) {
+        resultHtml += escapeHtml(line.slice(lastIdx));
+      }
+
+      const soloMatch = line
+        .trim()
+        .match(new RegExp(`^${placeholderPrefix}(\\d+)__$`));
+      const isOnlyDisplayMath = Boolean(
+        soloMatch && extractedMath[Number(soloMatch[1])]?.isDisplay,
+      );
+      return { html: resultHtml, isOnlyDisplayMath };
     };
 
     if (lines.length === 1) {
       const processed = processLine(lines[0]);
-      return processed.startsWith("<") ? processed : `<p>${processed}</p>`;
+      if (processed.html.startsWith("<p")) return processed.html;
+      return processed.isOnlyDisplayMath
+        ? `<p class="math-eq-display">${processed.html}</p>`
+        : `<p>${processed.html}</p>`;
     }
 
     const htmlLines: string[] = [];
     for (const line of lines) {
-      const numberMatch = line.match(/^\s*([\d\u0966-\u096F]+|[\p{L}\u0900-\u097F])[.)]\s*(.+)$/u);
+      const numberMatch = line.match(
+        /^\s*([\d\u0966-\u096F]+|[\p{L}\u0900-\u097F])[.)]\s*(.+)$/u,
+      );
       if (numberMatch) {
         const numberLabel = `${numberMatch[1]}.`;
         const rest = numberMatch[2];
         const processed = processLine(rest);
-        htmlLines.push(`<p>${numberLabel} ${processed || "<br>"}</p>`);
+        htmlLines.push(`<p>${numberLabel} ${processed.html || "<br>"}</p>`);
         continue;
       }
 
       const processed = processLine(line);
-      htmlLines.push(`<p>${processed || "<br>"}</p>`);
+      htmlLines.push(
+        processed.isOnlyDisplayMath
+          ? `<p class="math-eq-display">${processed.html}</p>`
+          : `<p>${processed.html || "<br>"}</p>`,
+      );
     }
 
     return htmlLines.join("");
@@ -642,28 +955,7 @@ export default function RichTextEditor({
   // Convert text written in LaTeX Mode into rich visual HTML with rendered MathML equations
   const parseLatexModeTextToHtml = (text: string): string => {
     if (!text) return "";
-
-    // Auto-detect math if explicit {{...}} blocks are not present yet
-    const autoDetected = text.includes("{{") ? text : autoDetectMathInText(text);
-
-    const processContent = (input: string): string => {
-      return input.replace(/\{\{([\s\S]*?)\}\}/g, (_, latex) => {
-        try {
-          const trimmedLatex = latex.trim();
-          const mathml = latexToMathML(trimmedLatex);
-          const escapedLatex = escapeHtml(trimmedLatex);
-          return `<span class="math-eq-container" data-latex="${escapedLatex}" contenteditable="false">${mathml}</span>`;
-        } catch {
-          return `{{${latex}}}`;
-        }
-      });
-    };
-
-    if (/<[a-z][\s\S]*>/i.test(autoDetected)) {
-      return processContent(autoDetected);
-    }
-
-    return parsePastedLatexText(autoDetected);
+    return parsePastedLatexText(text);
   };
 
   // Sync content typed in LaTeX mode back into the visual editor DOM and update stats
@@ -671,6 +963,7 @@ export default function RichTextEditor({
     if (!editorRef.current) return;
     const parsedHtml = parseLatexModeTextToHtml(latexText);
     editorRef.current.innerHTML = parsedHtml;
+    lastEmittedHtmlRef.current = parsedHtml;
 
     onContentChange(parsedHtml, latexText);
 
@@ -683,15 +976,180 @@ export default function RichTextEditor({
     onStatsChange?.({ words, chars, readTime });
   };
 
-  const handleLatexTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+  const handleLatexTextareaChange = (
+    e: React.ChangeEvent<HTMLTextAreaElement>,
+  ) => {
     const val = e.target.value;
     setCleanLatexHtml(val);
     syncLatexToVisualEditor(val);
   };
 
   // Handle paste to intercept and process equations, symbols, and formatting
+  const scanAndInsertImageFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = async (uploadEvent) => {
+      const base64Url = uploadEvent.target?.result as string;
+      if (!base64Url) return;
+
+      restoreSelection();
+      const placeholderId = `scan_latex_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      const placeholderHtml = `<span id="${placeholderId}" class="math-scan-badge" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; color: #166534; font-size: 0.85rem; font-weight: 500;"><span>⏳</span> Scanning image equation to proper LaTeX...</span>`;
+      insertHtmlAtCursor(placeholderHtml);
+      updateStatsAndHTML();
+
+      try {
+        const res = await fetch("/api/ocr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: base64Url, target_type: "math" }),
+        });
+
+        const placeholderEl = editorRef.current?.querySelector(
+          `#${placeholderId}`,
+        );
+
+        if (res.ok) {
+          const data = await res.json();
+          let docHtml = "";
+
+          if (Array.isArray(data.blocks) && data.blocks.length > 0) {
+            for (const b of data.blocks) {
+              if (b.type === "math" && (b.latex || b.content)) {
+                const cleaned = cleanLatex(b.latex || b.content);
+                docHtml += `<p class="math-eq-display">{{ ${cleaned} }}</p>`;
+              } else if (b.content) {
+                const formatted = autoDetectMathInText(b.content);
+                docHtml += `<p>${formatted.replace(/\r?\n/g, "<br>")}</p>`;
+              } else if (b.latex) {
+                const cleaned = cleanLatex(b.latex);
+                docHtml += `<p class="math-eq-display">{{ ${cleaned} }}</p>`;
+              }
+            }
+          } else if (
+            data.latex &&
+            typeof data.latex === "string" &&
+            data.latex.trim().length > 0
+          ) {
+            const raw = data.latex.trim();
+            if (
+              raw.includes("$$") ||
+              raw.includes("$") ||
+              containsProseWords(raw)
+            ) {
+              docHtml = autoDetectMathInText(raw)
+                .split(/\r?\n\r?\n/)
+                .map((p) => `<p>${p.replace(/\r?\n/g, "<br>")}</p>`)
+                .join("");
+            } else {
+              const cleaned = cleanLatex(raw);
+              docHtml = `<p class="math-eq-display">{{ ${cleaned} }}</p>`;
+            }
+          } else if (
+            data.plain_text &&
+            typeof data.plain_text === "string" &&
+            data.plain_text.trim().length > 0
+          ) {
+            const formatted = autoDetectMathInText(data.plain_text.trim());
+            docHtml = `<p>${formatted.replace(/\r?\n/g, "<br>")}</p>`;
+          }
+
+          if (docHtml.trim()) {
+            const parsed = parsePastedLatexText(docHtml);
+            if (placeholderEl && placeholderEl.parentNode) {
+              const temp = document.createElement("div");
+              temp.innerHTML = parsed;
+              const parentP = placeholderEl.parentElement;
+              if (
+                parentP &&
+                parentP.tagName === "P" &&
+                parentP.childNodes.length === 1
+              ) {
+                const fragment = document.createDocumentFragment();
+                while (temp.firstChild) {
+                  fragment.appendChild(temp.firstChild);
+                }
+                parentP.parentNode?.replaceChild(fragment, parentP);
+              } else {
+                const newNodes = Array.from(temp.childNodes);
+                newNodes.forEach((node) =>
+                  placeholderEl.parentNode?.insertBefore(node, placeholderEl),
+                );
+                placeholderEl.parentNode.removeChild(placeholderEl);
+              }
+            } else {
+              insertHtmlAtCursor(parsed);
+            }
+            updateStatsAndHTML();
+            return;
+          }
+        }
+
+        // Fallback: If not recognized as math or failed, keep as image
+        const imgHtml = `<p><img src="${escapeHtml(base64Url)}" alt="Pasted Image" style="max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0;" /></p>`;
+        if (placeholderEl && placeholderEl.parentNode) {
+          const temp = document.createElement("div");
+          temp.innerHTML = imgHtml;
+          placeholderEl.parentNode.replaceChild(
+            temp.firstElementChild || temp,
+            placeholderEl,
+          );
+        } else {
+          insertHtmlAtCursor(imgHtml);
+        }
+        updateStatsAndHTML();
+      } catch (err) {
+        console.error("Auto math scan error:", err);
+        const placeholderEl = editorRef.current?.querySelector(
+          `#${placeholderId}`,
+        );
+        const imgHtml = `<p><img src="${escapeHtml(base64Url)}" alt="Pasted Image" style="max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0;" /></p>`;
+        if (placeholderEl && placeholderEl.parentNode) {
+          const temp = document.createElement("div");
+          temp.innerHTML = imgHtml;
+          placeholderEl.parentNode.replaceChild(
+            temp.firstElementChild || temp,
+            placeholderEl,
+          );
+        } else {
+          insertHtmlAtCursor(imgHtml);
+        }
+        updateStatsAndHTML();
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleEditorDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (e.dataTransfer.types.includes("Files")) {
+      e.preventDefault();
+    }
+  };
+
+  const handleEditorDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const imageFiles = Array.from(e.dataTransfer.files || []).filter((f) =>
+      f.type.startsWith("image/"),
+    );
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      imageFiles.forEach((file) => scanAndInsertImageFile(file));
+    }
+  };
+
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     saveSelection();
+
+    // Handle pasted image files (e.g. screenshots, copied multiple image files) - Auto scan into LaTeX
+    if (e.clipboardData.files && e.clipboardData.files.length > 0) {
+      const imageFiles = Array.from(e.clipboardData.files).filter((f) =>
+        f.type.startsWith("image/"),
+      );
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        imageFiles.forEach((file) => scanAndInsertImageFile(file));
+        return;
+      }
+    }
 
     const html = e.clipboardData.getData("text/html");
     const plainText = e.clipboardData.getData("text/plain");
@@ -717,7 +1175,10 @@ export default function RichTextEditor({
 
     // Process Google Docs / MS Word HTML or plain text payload
     const mathText = clipboardMathToLatexText(html, plainText);
-    console.log("clipboardMathToLatexText result (first 500):", mathText?.slice(0, 500));
+    console.log(
+      "clipboardMathToLatexText result (first 500):",
+      mathText?.slice(0, 500),
+    );
     console.groupEnd();
 
     if (mathText !== null && mathText.trim() !== "") {
@@ -794,10 +1255,12 @@ export default function RichTextEditor({
     setIsMathModalOpen(true);
   };
 
-  // Intercept single-click on formula inside editor to edit it
+  // Intercept single-click on formula or image inside editor
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    const mathContainer = target.closest(".math-eq-container") as HTMLElement | null;
+    const mathContainer = target.closest(
+      ".math-eq-container",
+    ) as HTMLElement | null;
     if (mathContainer) {
       e.preventDefault();
       e.stopPropagation();
@@ -805,30 +1268,88 @@ export default function RichTextEditor({
       setEditingMathElement(mathContainer);
       setMathInitialLatex(latexVal);
       setIsMathModalOpen(true);
+      return;
+    }
+
+    // If an <img> is clicked, offer prompt to scan & convert to proper LaTeX
+    if (target.nodeName === "IMG") {
+      const img = target as HTMLImageElement;
+      if (
+        confirm(
+          "Would you like to scan this image and convert it into proper LaTeX?",
+        )
+      ) {
+        scanAndConvertImageNode(img).then((converted) => {
+          if (converted) {
+            updateStatsAndHTML();
+          }
+        });
+      }
     }
   };
 
   // Intercept double-click on formula inside editor to edit it (keep for backward compat)
   const handleEditorDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    const mathContainer = target.closest(".math-eq-container") as HTMLElement | null;
+    const mathContainer = target.closest(
+      ".math-eq-container",
+    ) as HTMLElement | null;
     if (mathContainer) {
       e.preventDefault();
     }
   };
 
   const handleSaveMath = (latex: string, mathml: string) => {
+    const trimmedLatex = latex.trim();
+    if (!trimmedLatex) return;
+
     if (editingMathElement) {
       // Edit mode: replace MathML
-      editingMathElement.setAttribute("data-latex", latex);
-      editingMathElement.innerHTML = mathml;
+      const rawLatex = trimmedLatex
+        .replace(/^\{\{\s*/, "")
+        .replace(/\s*\}\}$/, "");
+      let cleanMathml = mathml;
+      if (!cleanMathml) {
+        try {
+          cleanMathml = latexToMathML(rawLatex);
+        } catch {
+          cleanMathml = "";
+        }
+      }
+      editingMathElement.setAttribute("data-latex", rawLatex);
+      editingMathElement.innerHTML = cleanMathml;
       setEditingMathElement(null);
     } else {
       // Insert mode
       restoreSelection();
-      const escapedLatex = escapeHtml(latex);
-      const mathHtml = `<span class="math-eq-container" data-latex="${escapedLatex}" contenteditable="false">${mathml}</span>&#x200B;`;
-      insertHtmlAtCursor(mathHtml);
+
+      // Check if text already has {{ ... }} or is a pure formula
+      let formattedLatexText: string;
+      if (trimmedLatex.includes("{{")) {
+        formattedLatexText = trimmedLatex;
+      } else {
+        const lines = trimmedLatex
+          .split(/\r?\n/)
+          .filter((l) => l.trim().length > 0);
+        formattedLatexText = lines
+          .map((l) => {
+            const tr = l.trim();
+            if (tr.includes("{{")) return tr;
+            if (
+              !containsProseWords(tr) &&
+              (tr.startsWith("\\") ||
+                /\\[a-zA-Z]+/.test(tr) ||
+                !containsProseWords(tr))
+            ) {
+              return `{{${tr}}}`;
+            }
+            return autoDetectMathInText(tr);
+          })
+          .join("\n\n");
+      }
+
+      const parsedHtml = parsePastedLatexText(formattedLatexText);
+      insertHtmlAtCursor(parsedHtml);
     }
     updateStatsAndHTML();
   };
@@ -856,7 +1377,9 @@ export default function RichTextEditor({
 
     if (!document.fullscreenElement) {
       containerRef.current.requestFullscreen().catch((err) => {
-        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+        alert(
+          `Error attempting to enable full-screen mode: ${err.message} (${err.name})`,
+        );
       });
       setIsFullscreen(true);
     } else {
@@ -880,17 +1403,28 @@ export default function RichTextEditor({
         minHeight: 0,
         boxSizing: "border-box",
         padding: 0,
-      }}>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      }}
+    >
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+          minHeight: 0,
+        }}
+      >
         {/* EDITOR AND TOOLBAR COLUMN */}
         {/* This column is always visible unless in 'html' only mode */}
-        <div style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          minWidth: 0,
-        }}>
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            height: "100%",
+            minWidth: 0,
+          }}
+        >
           {/* RICH TEXT TOOLBAR */}
           <EditorToolbar
             isMobile={isMobile}
@@ -902,10 +1436,9 @@ export default function RichTextEditor({
             insertLink={insertLink}
             insertImage={insertImage}
             handleOpenMathModal={handleOpenMathModal}
+            handleOpenOcrModal={() => setIsOcrModalOpen(true)}
             showLatexView={showLatexView}
             handleShowLatex={handleShowLatex}
-            saveSelection={saveSelection}
-            setIsOcrModalOpen={setIsOcrModalOpen}
             isFullscreen={isFullscreen}
             toggleFullscreen={toggleFullscreen}
           />
@@ -971,6 +1504,8 @@ export default function RichTextEditor({
               onDoubleClick={handleEditorDoubleClick}
               onKeyDown={handleEditorKeyDown}
               onPaste={handlePaste}
+              onDragOver={handleEditorDragOver}
+              onDrop={handleEditorDrop}
               style={{
                 minHeight: "100%",
                 border: "none",
@@ -1000,13 +1535,6 @@ export default function RichTextEditor({
         onSave={handleSaveMath}
       />
 
-      {/* Image Equation Scanner Modal */}
-      <EquationOcrModal
-        isOpen={isOcrModalOpen}
-        onClose={() => setIsOcrModalOpen(false)}
-        onInsert={handleSaveMath}
-      />
-
       {/* Custom Link Editor Modal */}
       <LinkModal
         isOpen={isLinkModalOpen}
@@ -1016,6 +1544,23 @@ export default function RichTextEditor({
         linkUrl={linkUrl}
         setLinkUrl={setLinkUrl}
         onSave={handleSaveLink}
+      />
+
+      {/* Scientific Document OCR Modal */}
+      <ScientificOcrModal
+        isOpen={isOcrModalOpen}
+        initialFile={ocrInitialFile}
+        onClose={() => {
+          setIsOcrModalOpen(false);
+          setOcrInitialFile(null);
+        }}
+        onInsertIntoEditor={(htmlToInsert) => {
+          if (!editorRef.current) return;
+          editorRef.current.focus();
+          const parsed = parsePastedLatexText(htmlToInsert);
+          insertHtmlAtCursor(parsed);
+          updateStatsAndHTML();
+        }}
       />
     </div>
   );
